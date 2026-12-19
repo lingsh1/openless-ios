@@ -95,7 +95,7 @@ private nonisolated final class LiveSenseVoiceStream: @unchecked Sendable {
 }
 
 /// Unified coordinator over dual on-device speech engines:
-/// 1. Apple Speech (`SpeechAnalyzer` ANE on iOS 26+ / offline `SFSpeechRecognizer` on iOS 16–25)
+/// 1. Apple Speech (`SpeechAnalyzer` ANE on iOS 26+ / offline `SFSpeechRecognizer` on iOS 15–25)
 /// 2. SenseVoice-Small int8 CoreML ANE / ONNX (~225 MiB, dual bundle + Documents directory lookup, 600s idle eviction)
 @MainActor
 final class NativeSpeechService {
@@ -278,7 +278,7 @@ final class NativeSpeechService {
       throw VoiceFailure.unsupportedLanguage
     }
 
-    // On iOS 16 (where CoreML ANE SenseVoice requires iOS 17+) or if model files are absent,
+    // On iOS 15 (where CoreML ANE SenseVoice requires iOS 17+) or if model files are absent,
     // transparently fall back to Apple Speech so local dictation continues to work seamlessly.
     let engine: LocalSpeechEngineKind
     if requestedEngine == .senseVoice, await !senseVoice.isModelAvailable {

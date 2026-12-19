@@ -14,8 +14,8 @@ export RUSTC="$(rustup which --toolchain 1.99.0 rustc)"
 export RUSTDOC="$(rustup which --toolchain 1.99.0 rustdoc)"
 export CARGO_INCREMENTAL=0
 export CARGO_PROFILE_RELEASE_DEBUG=0
-# Isolate iOS 16 artifacts from caches built with another deployment floor.
-export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$ROOT/.build/core-ios16}"
+# Isolate iOS 15 artifacts from caches built with another deployment floor.
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$ROOT/.build/core-ios15}"
 
 LOCK_FLAG=()
 if [ -f "$ROOT/CoreHost/Cargo.lock" ]; then
@@ -26,7 +26,7 @@ for spec in "device:aarch64-apple-ios:iphoneos" "simulator:aarch64-apple-ios-sim
   IFS=: read -r platform target sdk <<< "$spec"
   [ "$PLATFORM" = all ] || [ "$PLATFORM" = "$platform" ] || continue
   mkdir -p "$ROOT/Frameworks/$platform"
-  IPHONEOS_DEPLOYMENT_TARGET=16.0 SDKROOT="$(xcrun --sdk "$sdk" --show-sdk-path)" \
+  IPHONEOS_DEPLOYMENT_TARGET=15.0 SDKROOT="$(xcrun --sdk "$sdk" --show-sdk-path)" \
     rustup run 1.99.0 cargo build \
       --manifest-path "$ROOT/CoreHost/Cargo.toml" \
       "${LOCK_FLAG[@]}" \

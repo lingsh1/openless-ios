@@ -400,7 +400,7 @@ struct AnimatedHeightReveal<Content: View>: View {
                 revealProgress = 0
               }
               collapseTask = Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(215))
+                try? await Task.sleep(nanoseconds: 215_000_000)
                 guard !Task.isCancelled, !isExpanded else { return }
                 isMounted = false
               }
@@ -798,10 +798,10 @@ struct TurningActionIcon: View {
       withAnimation(.timingCurve(0.18, 0.0, 0.82, 1.0, duration: 0.64)) {
         angle += 360
       }
-      try? await Task.sleep(for: .milliseconds(640))
+      try? await Task.sleep(nanoseconds: 640_000_000)
       while active && !Task.isCancelled {
         withAnimation(.linear(duration: 0.60)) { angle += 360 }
-        try? await Task.sleep(for: .milliseconds(600))
+        try? await Task.sleep(nanoseconds: 600_000_000)
       }
       guard !Task.isCancelled else { return }
       turnTask = nil
@@ -1028,7 +1028,7 @@ struct StreamingAIAnswerCard: View {
     updateCaret(streaming: streaming)
     guard streaming else { return }
     slowTimerTask = Task { @MainActor in
-      try? await Task.sleep(for: .seconds(10))
+      try? await Task.sleep(nanoseconds: 10_000_000_000)
       guard !Task.isCancelled, isStreaming else { return }
       withAnimation(.easeOut(duration: 0.2)) {
         takingLonger = true

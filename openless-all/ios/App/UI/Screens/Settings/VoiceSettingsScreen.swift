@@ -50,7 +50,7 @@ struct VoiceSettingsScreen: View {
     .navigationTitle("语音识别")
     .navigationBarTitleDisplayMode(.inline)
     .task {
-      try? await Task.sleep(for: .milliseconds(160))
+      try? await Task.sleep(nanoseconds: 160_000_000)
       guard !Task.isCancelled else { return }
       await voice.refreshEngineAvailability()
     }

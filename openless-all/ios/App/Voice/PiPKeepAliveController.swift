@@ -363,7 +363,7 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
     let delayMs: Int = attempt == 0 ? 0 : (attempt < 4 ? 50 : 150)
     startRetryTask = Task { @MainActor [weak self] in
       if delayMs > 0 {
-        do { try await Task.sleep(for: .milliseconds(delayMs)) } catch { return }
+        do { try await Task.sleep(nanoseconds: UInt64(delayMs) * 1_000_000) } catch { return }
       }
       guard !Task.isCancelled, let self, self.generation == token else { return }
       self.startRetryTask = nil
@@ -389,7 +389,7 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
     startTimeoutTask = nil
     let token = generation
     startTimeoutTask = Task { @MainActor [weak self] in
-      do { try await Task.sleep(for: .seconds(seconds)) } catch { return }
+      do { try await Task.sleep(nanoseconds: UInt64(seconds) * 1_000_000_000) } catch { return }
       guard let self, self.generation == token else { return }
       self.startTimeoutTask = nil
       if self.isActive {
@@ -547,7 +547,7 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
     beginStartupBackgroundTask()
     let delay = recoveryAttemptsRemaining == 2 ? 350 : 900
     recoveryTask = Task { @MainActor [weak self] in
-      do { try await Task.sleep(for: .milliseconds(delay)) } catch { return }
+      do { try await Task.sleep(nanoseconds: UInt64(delay) * 1_000_000) } catch { return }
       guard let self else { return }
       self.recoveryTask = nil
       guard self.isArmed, !self.isReady, !self.protectedDataUnavailable,

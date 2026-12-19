@@ -111,12 +111,12 @@ final class MailboxApplicationAdapter: VoiceMailboxPort, ContentMailboxPort {
 @MainActor
 final class SharedHostLivenessAdapter: HostLivenessPort {
   private let probe: HostLivenessProbe?
-  private let responsiveLock: OSAllocatedUnfairLock<Bool>
+  private let responsiveLock: OpenLessLockedValue<Bool>
   private var pingToken: DarwinNotificationToken?
 
   init(probe: HostLivenessProbe?) {
     self.probe = probe
-    let lock = OSAllocatedUnfairLock<Bool>(initialState: false)
+    let lock = OpenLessLockedValue<Bool>(initialValue: false)
     self.responsiveLock = lock
     self.pingToken = probe?.registerHostPingResponder {
       lock.withLock { $0 }
@@ -309,7 +309,7 @@ final class HostAudioRuntimeAdapter: AudioRuntimePort {
     elapsedTask = Task {
       while !Task.isCancelled {
         onElapsed(Date().timeIntervalSince(startedAt))
-        try? await Task.sleep(for: .milliseconds(250))
+        try? await Task.sleep(nanoseconds: 250_000_000)
       }
     }
   }
@@ -668,7 +668,7 @@ final class ApplicationServices {
     let hostBundleID = command.intent.inputTarget.hostBundleHint
     voice.activatePiPKeepAlive()
     prepareVoicePipelineInBackground()
-    let started = ContinuousClock.now
+    let started = DispatchTime.now().uptimeNanoseconds
     let processing = Task { @MainActor [weak self] in
       guard let self, !self.isClosed else { return }
       await self.voice.handleIPCCommand(command)
@@ -679,11 +679,11 @@ final class ApplicationServices {
       guard let self, !Task.isCancelled, !self.isClosed,
             let returnURL = KnownHostAppSchemes.returnURL(forHostBundleID: hostBundleID) else { return }
       if command.action == .startPiP {
-        guard started.duration(to: .now) < .milliseconds(4200) else { return }
+        guard DispatchTime.now().uptimeNanoseconds - started < 4_200_000_000 else { return }
         // Give an in-flight PiP transition a bounded head start before leaving the foreground.
-        let deadline = min(started + .milliseconds(4200), ContinuousClock.now + .milliseconds(350))
-        while self.pipController.isRecovering && !self.pipController.isReady && ContinuousClock.now < deadline {
-          do { try await Task.sleep(for: .milliseconds(15)) } catch { return }
+        let deadline = min(started + 4_200_000_000, DispatchTime.now().uptimeNanoseconds + 350_000_000)
+        while self.pipController.isRecovering && !self.pipController.isReady && DispatchTime.now().uptimeNanoseconds < deadline {
+          do { try await Task.sleep(nanoseconds: 15_000_000) } catch { return }
         }
         guard self.voice.activeSessionID == command.sessionID, self.voice.phase == .recording else { return }
       } else {

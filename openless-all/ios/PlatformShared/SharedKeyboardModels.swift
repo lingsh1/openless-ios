@@ -246,7 +246,7 @@ extension Color {
 }
 
 struct KeyboardThemeColors: Equatable, Sendable {
-  private static let accentLock = OSAllocatedUnfairLock<AppAccentColor>(initialState: .blue)
+  private static let accentLock = OpenLessLockedValue<AppAccentColor>(initialValue: .blue)
 
   static var currentAccent: AppAccentColor {
     accentLock.withLock { $0 }
@@ -675,7 +675,7 @@ nonisolated enum OpenLessKeyboardLayouts {
   }
 }
 
-// MARK: - iOS 26 Liquid Glass Helpers (SwiftUI — Extension-Safe, iOS 16–25 Material Fallback)
+// MARK: - iOS 26 Liquid Glass Helpers (SwiftUI — Extension-Safe, iOS 15–25 Material Fallback)
 
 struct DictusGlassGroup<Content: View>: View {
   let spacing: CGFloat

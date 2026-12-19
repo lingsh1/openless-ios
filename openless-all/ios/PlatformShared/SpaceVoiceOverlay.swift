@@ -269,8 +269,8 @@ struct DictusRecordingOverlayView: View {
                   Text(VoiceWaveform.formatTimer(seconds: elapsedSeconds))
                     .font(.system(size: 12, weight: .semibold).monospacedDigit())
                     .foregroundStyle(.secondary)
-                    .contentTransition(reduceMotion ? .identity : .numericText())
-                    .animation(reduceMotion ? nil : .snappy(duration: 0.18), value: Int(elapsedSeconds))
+                    .openLessNumericContentTransition(reduceMotion: reduceMotion)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: Int(elapsedSeconds))
                     .transition(.opacity)
                 }
               }
@@ -328,7 +328,7 @@ struct DictusRecordingOverlayView: View {
       showSlowProcessingNotice = false
       if newPhase == .processing || newPhase == .inserting {
         slowProcessingTask = Task { @MainActor in
-          try? await Task.sleep(for: .seconds(10))
+          try? await Task.sleep(nanoseconds: 10_000_000_000)
           guard !Task.isCancelled else { return }
           showSlowProcessingNotice = true
         }

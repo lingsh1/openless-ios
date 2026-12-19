@@ -19,7 +19,7 @@ protocol AppleSpeechBackend: AnyObject {
 }
 
 /// Dispatches Apple on-device speech recognition across iOS 26+ (`SpeechAnalyzer` ANE)
-/// and iOS 16–25 (`SFSpeechRecognizer` offline mode) with unified dynamic locale resolution.
+/// and iOS 15–25 (`SFSpeechRecognizer` offline mode) with unified dynamic locale resolution.
 final class AppleSpeechService {
   private var backend: (any AppleSpeechBackend)?
 

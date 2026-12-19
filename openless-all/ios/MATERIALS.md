@@ -7,4 +7,4 @@
 | 中文拼音输入法引擎及 C++ 依赖 | Rime（`librime`、`rime-pinyin-simp`、Boost、leveldb、marisa-trie、opencc、yaml-cpp） | Rime Input Method Engine 等上游社区 | `https://github.com/rime/librime`<br>`https://github.com/rime/rime-pinyin-simp` | BSD-3-Clause / Boost / MIT / Apache-2.0（见 `Resources/Licenses/`） |
 | 中文离线拼音词库 | 雾凇拼音 (`rime-ice`) | iDvel | `https://github.com/iDvel/rime-ice` | GPL-3.0-only |
 | 英文离线拼写与联想词典 | SymSpell | Wolf Garbe | `https://github.com/wolfgarbe/SymSpell` | MIT |
-| 本地离线语音识别（iOS 17+ ANE / iOS 16 ONNX） | SenseVoice CoreML (`sensevoice-small-coreml`) / `sherpa-onnx` + `onnxruntime-libs` | FluidInference / FunAudioLLM / k2-fsa / Microsoft | `https://huggingface.co/FluidInference/sensevoice-small-coreml`<br>`https://github.com/k2-fsa/sherpa-onnx`<br>`https://github.com/csukuangfj/onnxruntime-libs` | MIT / Apache-2.0 |
+| 本地离线语音识别（iOS 17+ ANE / iOS 15 ONNX） | SenseVoice CoreML (`sensevoice-small-coreml`) / `sherpa-onnx` + `onnxruntime-libs` | FluidInference / FunAudioLLM / k2-fsa / Microsoft | `https://huggingface.co/FluidInference/sensevoice-small-coreml`<br>`https://github.com/k2-fsa/sherpa-onnx`<br>`https://github.com/csukuangfj/onnxruntime-libs` | MIT / Apache-2.0 |

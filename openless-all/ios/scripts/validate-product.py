@@ -157,6 +157,6 @@ for bundle_label, bundle_root in [("app", app), ("keyboard", keyboard)]:
             parser.error(f"Offline speech model {forbidden} must be downloaded on demand, not bundled in {bundle_label}")
 subprocess.run([sys.executable, str(Path(__file__).with_name("validate-deployment.py")), "--app", str(app)], check=True)
 if args.unsigned_device:
-    print(f"Unsigned device structure verified: {info['CFBundleIdentifier']}; app/keyboard iOS 16, declared App Group IDs, icon, Rime and on-demand offline speech boundary. Signed entitlements, provisioning and iPhone installation are NOT verified.")
+    print(f"Unsigned device structure verified: {info['CFBundleIdentifier']}; app/keyboard iOS 15, declared App Group IDs, icon, Rime and on-demand offline speech boundary. Signed entitlements, provisioning and iPhone installation are NOT verified.")
 else:
-    print(f"Product verified: {info['CFBundleIdentifier']}; app/keyboard iOS 16, matching product App Groups, icon, Rime and on-demand offline speech boundary.")
+    print(f"Product verified: {info['CFBundleIdentifier']}; app/keyboard iOS 15, matching product App Groups, icon, Rime and on-demand offline speech boundary.")

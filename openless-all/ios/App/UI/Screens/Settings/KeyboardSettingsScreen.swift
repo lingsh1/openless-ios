@@ -515,7 +515,7 @@ struct KeyboardTrialView: View {
     .onAppear {
       focusTask?.cancel()
       focusTask = Task { @MainActor in
-        try? await Task.sleep(for: .milliseconds(reduceMotion ? 40 : 220))
+        try? await Task.sleep(nanoseconds: UInt64(reduceMotion ? 40 : 220) * 1_000_000)
         guard !Task.isCancelled else { return }
         fieldFocused = true
       }

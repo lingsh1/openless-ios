@@ -472,7 +472,7 @@ nonisolated struct KeyboardOnDeviceTranscriber: KeyboardSpeechTranscribing, Send
     }
   }
 
-  // MARK: - iOS 16–25 / Fallback SFSpeechRecognizer Path
+  // MARK: - iOS 15–25 / Fallback SFSpeechRecognizer Path
 
   private func resolveLegacyRecognizer(
     for primary: Locale,
@@ -524,7 +524,9 @@ nonisolated struct KeyboardOnDeviceTranscriber: KeyboardSpeechTranscribing, Send
     let request = SFSpeechURLRecognitionRequest(url: wavURL)
     request.requiresOnDeviceRecognition = true
     request.shouldReportPartialResults = false
-    request.addsPunctuation = true
+    if #available(iOS 16, *) {
+      request.addsPunctuation = true
+    }
     request.taskHint = .dictation
     let hotwords: [String] = await MainActor.run {
       (try? SharedContainer.sharedMailbox().vocabularySnapshot())?.words ?? []

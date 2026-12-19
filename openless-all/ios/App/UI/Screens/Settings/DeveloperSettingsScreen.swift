@@ -139,7 +139,7 @@ struct DeveloperSettingsScreen: View {
     .task {
       if !config.channels.asr.isEmpty || !config.channels.llm.isEmpty || !config.omniConfigurations.isEmpty {
         hasLoadedChannels = true
-        try? await Task.sleep(for: .milliseconds(180))
+        try? await Task.sleep(nanoseconds: 180_000_000)
         guard !Task.isCancelled else { return }
       }
       await providers.refresh()
@@ -566,7 +566,7 @@ private struct ProviderEditorSheet: View {
   }
 
   var body: some View {
-    NavigationStack {
+    OpenLessNavigationStack {
       Form {
         Section("提供商") {
           Picker("协议", selection: $selectedProviderType) {

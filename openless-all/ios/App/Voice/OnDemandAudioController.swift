@@ -44,7 +44,7 @@ final class OnDemandAudioController {
 
   // Thread-safe generation lock so real-time audio tap closures never retain `self`
   // and stale tap callbacks drop instantly upon stop/rebuild.
-  private let captureGenerationLock = OSAllocatedUnfairLock<UInt64>(initialState: 0)
+  private let captureGenerationLock = OpenLessLockedValue<UInt64>(initialValue: 0)
   private var pcmQueueTask: Task<Void, Never>?
   private var packetContinuation: AsyncStream<AudioPacket>.Continuation?
   private var firstTapSignal: AsyncStream<Bool>.Continuation?
@@ -256,7 +256,7 @@ final class OnDemandAudioController {
 
     let hardware = self.hardware
     let queue = audioControlQueue
-    let startTime = ContinuousClock.now
+    let startTime = Date()
     do {
       try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
         queue.async {
@@ -276,7 +276,7 @@ final class OnDemandAudioController {
         return false
       }
       group.addTask {
-        do { try await Task.sleep(for: .milliseconds(watchdogMs)) } catch { return false }
+        do { try await Task.sleep(nanoseconds: UInt64(watchdogMs) * 1_000_000) } catch { return false }
         return false
       }
       let result = await group.next() ?? false
@@ -290,7 +290,7 @@ final class OnDemandAudioController {
       lastError = message
       throw VoiceFailure.recognition(message)
     }
-    Self.logger.info("Hardware start to first PCM: \(String(describing: startTime.duration(to: .now)), privacy: .public)")
+    Self.logger.info("Hardware start to first PCM: \(Date().timeIntervalSince(startTime), privacy: .public)")
     isCapturing = true
     lastError = nil
   }
@@ -456,7 +456,7 @@ final class OnDemandAudioController {
 /// Sends buffers already copied out of the real-time capture ring to the PCM worker.
 private nonisolated struct CaptureTap: Sendable {
   let generation: UInt64
-  let generationLock: OSAllocatedUnfairLock<UInt64>
+  let generationLock: OpenLessLockedValue<UInt64>
   let packets: AsyncStream<AudioPacket>.Continuation
   let firstFrame: AsyncStream<Bool>.Continuation
   let onOverflow: @Sendable () -> Void
@@ -496,7 +496,7 @@ private nonisolated final class CaptureHardware: @unchecked Sendable {
       .allowBluetoothHFP,
       .allowBluetoothA2DP,
     ]
-    let activatedAt = ContinuousClock.now
+    let activatedAt = Date()
     do {
       if session.category != .playAndRecord || session.mode != .default || session.categoryOptions != options {
         try session.setCategory(.playAndRecord, mode: .default, options: options)
@@ -507,14 +507,14 @@ private nonisolated final class CaptureHardware: @unchecked Sendable {
     } catch {
       throw VoiceFailure.recognition("麦克风会话启动失败，请重试。")
     }
-    let graphStartedAt = ContinuousClock.now
+    let graphStartedAt = Date()
 
     didRecover = false
     let graph = engine ?? AVAudioEngine()
     engine = graph
     try installAndStart(graph, tap: tap, queue: queue)
     Logger(subsystem: "app.openless.ios", category: "audio-capture").info(
-      "Session: \(String(describing: activatedAt.duration(to: graphStartedAt)), privacy: .public); graph: \(String(describing: graphStartedAt.duration(to: .now)), privacy: .public)"
+      "Session: \(graphStartedAt.timeIntervalSince(activatedAt), privacy: .public); graph: \(Date().timeIntervalSince(graphStartedAt), privacy: .public)"
     )
   }
 
@@ -627,7 +627,7 @@ final class OnDemandAudioCapturePort: AudioCapturePort {
     elapsedTimerTask?.cancel()
     elapsedTimerTask = Task {
       while !Task.isCancelled {
-        try? await Task.sleep(for: .milliseconds(200))
+        try? await Task.sleep(nanoseconds: 200_000_000)
         guard !Task.isCancelled else { break }
         onElapsed(Date().timeIntervalSince(startedAt))
       }

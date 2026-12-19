@@ -14,7 +14,7 @@ def plist(name):
         return plistlib.load(stream)
 
 project = (root / "project.yml").read_text()
-assert 'IPHONEOS_DEPLOYMENT_TARGET: "16.0"' in project, "Keep the app and keyboard deployment floor at iOS 16"
+assert 'IPHONEOS_DEPLOYMENT_TARGET: "15.0"' in project, "Keep the app and keyboard deployment floor at iOS 15"
 spec = json.loads(subprocess.check_output(
     ["ruby", "-ryaml", "-rjson", "-e", "puts JSON.generate(YAML.load_file(ARGV.fetch(0)))", str(root / "project.yml")],
     text=True))
@@ -23,13 +23,13 @@ global_floor = spec["settings"]["base"]["IPHONEOS_DEPLOYMENT_TARGET"]
 assert spec["settings"]["base"]["TARGETED_DEVICE_FAMILY"] == "1,2", "Keep iPhone and iPad support"
 for name in ["OpenLess", "OpenLessKeyboard"]:
     target = targets[name]
-    assert str(target.get("deploymentTarget", global_floor)) == "16.0", f"{name} must retain iOS 16"
-    assert str(target.get("settings", {}).get("base", {}).get("IPHONEOS_DEPLOYMENT_TARGET", global_floor)) == "16.0"
+    assert str(target.get("deploymentTarget", global_floor)) == "15.0", f"{name} must retain iOS 15"
+    assert str(target.get("settings", {}).get("base", {}).get("IPHONEOS_DEPLOYMENT_TARGET", global_floor)) == "15.0"
 assert "OpenLessRecordingWidget" not in targets, "RecordingWidget has been removed in the no-jump dual-mode architecture"
 assert "KeyboardKit" not in spec.get("packages", {}), "KeyboardKit dependency has been removed"
 assert targets["OpenLessKeyboard"]["settings"]["base"].get("APPLICATION_EXTENSION_API_ONLY") is True, "Keyboard must remain extension-API-only"
 for package in ["OpenLessShared", "LocalSpeech"]:
-    assert ".iOS(.v16)" in (root / "Packages" / package / "Package.swift").read_text()
+    assert ".iOS(.v15)" in (root / "Packages" / package / "Package.swift").read_text()
 observation_import = re.compile(
     r"^[ \t]*(?:@\w+\s+)*(?:\w+\s+)?import\s+(?:\w+\s+)?Observation\b",
     re.MULTILINE,
@@ -113,4 +113,4 @@ while offset < len(icon):
     offset += length + 12
 assert (root / "Resources/Rime/build/pinyin_simp.table.bin").is_file(), "Build licensed Rime assets first"
 assert not (root / "Config/Local.xcconfig").exists() or "YOUR_TEAM_ID" not in (root / "Config/Local.xcconfig").read_text()
-print("App/keyboard iOS 16, AppStore configuration, voice privacy, transparent brand and App Groups boundaries passed.")
+print("App/keyboard iOS 15, AppStore configuration, voice privacy, transparent brand and App Groups boundaries passed.")

@@ -1190,7 +1190,7 @@ final class KeyboardViewController: UIInputViewController {
     // deploying during keyboard presentation or a burst of keystrokes.
     vocabularyRefreshTask = Task { @MainActor [weak self] in
       do {
-        try await Task.sleep(for: .milliseconds(300))
+        try await Task.sleep(nanoseconds: 300_000_000)
         guard let self, self.hasFullAccess else { return }
         self.vocabularyRefreshTask = nil
         let snapshot = try SharedContainer.sharedMailbox().vocabularySnapshot()
@@ -1230,7 +1230,7 @@ final class KeyboardViewController: UIInputViewController {
     guard hasFullAccess else { return }
     clipboardRefreshTask?.cancel()
     clipboardRefreshTask = Task { @MainActor [weak self] in
-      try? await Task.sleep(for: .milliseconds(24))
+      try? await Task.sleep(nanoseconds: 24_000_000)
       guard !Task.isCancelled, let self, self.isClipboardVisible else { return }
       let extracted = self.readSystemPasteboardItems()
       guard !Task.isCancelled, self.isClipboardVisible else { return }

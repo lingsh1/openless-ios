@@ -194,7 +194,7 @@ struct VocabularyScreen: View {
         value: content.activeVocabularyGroupID
       )
       }
-      .scrollDismissesKeyboard(.interactively)
+      .openLessInteractiveKeyboardDismissal()
       .softScrollEdges([.top, .bottom])
       .onChange(of: router.scrollToTopTick[.vocab] ?? 0) { _ in
         withAnimation(AppDesign.Motion.resolve(AppDesign.Motion.quickSpring, reduceMotion: reduceMotion)) {
@@ -202,7 +202,7 @@ struct VocabularyScreen: View {
         }
       }
     }
-    .scrollContentBackground(.hidden)
+      .openLessScrollContentBackgroundHidden()
     .background { PersistentAppBackground() }
     .safeAreaInset(edge: .top, spacing: 0) {
       fixedTopControls
@@ -211,7 +211,7 @@ struct VocabularyScreen: View {
     }
     .navigationTitle(router.vocabSelectionMode ? "选择词条" : (activeGroup?.name ?? "词典"))
     .navigationBarTitleDisplayMode(.large)
-    .toolbarBackground(.automatic, for: .navigationBar)
+      .openLessNavigationBarBackgroundAutomatic()
     .toolbar {
       ToolbarItem(placement: .topBarTrailing) {
         if router.vocabSelectionMode {
@@ -362,7 +362,7 @@ struct VocabularyScreen: View {
       if activeSourceID == nil, let previousID = editingSourceID {
         editingSourceID = nil
         Task { @MainActor in
-          try? await Task.sleep(for: .milliseconds(60))
+          try? await Task.sleep(nanoseconds: 60_000_000)
           focusedEntryID = previousID
         }
       } else {
@@ -738,7 +738,7 @@ struct VocabularyScreen: View {
     }
 
     Task { @MainActor in
-      try? await Task.sleep(for: .milliseconds(185))
+      try? await Task.sleep(nanoseconds: 185_000_000)
       withAnimation(AppDesign.Motion.resolve(.spring(response: 0.34, dampingFraction: 0.88), reduceMotion: reduceMotion)) {
         if exitSelection {
           router.vocabSelectionMode = false
@@ -749,7 +749,7 @@ struct VocabularyScreen: View {
           content.hideScheduledVocabulary(ids: ids)
         }
       }
-      try? await Task.sleep(for: .milliseconds(300))
+      try? await Task.sleep(nanoseconds: 300_000_000)
       var transaction = Transaction()
       transaction.disablesAnimations = true
       withTransaction(transaction) {
@@ -841,7 +841,7 @@ private struct VocabularyGroupEditorSheet: View {
   }
 
   var body: some View {
-    NavigationStack {
+    OpenLessNavigationStack {
       ZStack {
         PersistentAppBackground()
         ScrollView {
@@ -895,7 +895,7 @@ private struct VocabularyGroupEditorSheet: View {
                 TextEditor(text: $phrasesText)
                   .font(.body)
                   .foregroundStyle(AppDesign.ink)
-                  .scrollContentBackground(.hidden)
+                  .openLessScrollContentBackgroundHidden()
                   .frame(minHeight: 180)
                   .padding(12)
               }
@@ -909,7 +909,7 @@ private struct VocabularyGroupEditorSheet: View {
       }
       .navigationTitle(editingGroup == nil ? "新建词典" : "编辑词典")
       .navigationBarTitleDisplayMode(.inline)
-      .toolbarBackground(.hidden, for: .navigationBar)
+      .openLessNavigationBarBackgroundHidden()
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
           Button("取消") { dismiss() }

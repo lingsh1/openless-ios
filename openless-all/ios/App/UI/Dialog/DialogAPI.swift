@@ -926,8 +926,8 @@ private struct KeyboardDockedWordEditorOverlay: View {
                 Text("\(trimmed.count)/20")
                   .font(.caption.monospacedDigit())
                   .foregroundStyle(trimmed.count > 20 ? AppDesign.danger : AppDesign.inkTertiary)
-                  .contentTransition(.numericText())
-                  .animation(reduceMotion ? nil : .snappy(duration: 0.16), value: trimmed.count)
+                  .openLessNumericContentTransition()
+                  .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: trimmed.count)
               }
             }
             .padding(.horizontal, 18)

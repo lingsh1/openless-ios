@@ -1,9 +1,9 @@
 import SwiftUI
 
-// MARK: - Apple Liquid Glass Modifiers (iOS 26+ Native, iOS 16–25 Regular Material Fallback)
+// MARK: - Apple Liquid Glass Modifiers (iOS 26+ Native, iOS 15–25 Regular Material Fallback)
 
 /// Applies Apple's native Liquid Glass material on iOS 26+ for navigation and control chrome,
-/// and degrades cleanly to `.regularMaterial` with a hairline border on iOS 16–25.
+/// and degrades cleanly to `.regularMaterial` with a hairline border on iOS 15–25.
 /// Strictly used ONLY on L4/L6/L7 navigation & control chrome, NEVER on L3 content cards.
 struct LiquidGlassSurfaceModifier<S: InsettableShape>: ViewModifier {
   let shape: S
@@ -67,7 +67,7 @@ struct LiquidGlassSurfaceModifier<S: InsettableShape>: ViewModifier {
 
 /// Applies Apple's native Liquid Glass floating panel material on iOS 26+ (for popovers,
 /// flyout menus, docked overlays, and centered lift sheets), with a high-craft `.ultraThinMaterial`
-/// + specular hairline border + ambient shadow fallback on iOS 16–25.
+  /// + specular hairline border + ambient shadow fallback on iOS 15–25.
 struct LiquidGlassFloatingPanelModifier: ViewModifier {
   let cornerRadius: CGFloat
   let interactive: Bool

@@ -62,12 +62,12 @@ struct AppGroupAndLivenessTests {
     )
     try aliveProbe.writeHeartbeat(activeHeartbeat)
 
-    let start = ContinuousClock.now
+    let start = Date()
     let state = aliveProbe.checkLiveness(now: now)
-    let elapsed = ContinuousClock.now - start
+    let elapsed = Date().timeIntervalSince(start)
     #expect(state == .alive(activeHeartbeat))
     #expect(state.isReadyForInstantCapture)
-    #expect(elapsed < .milliseconds(20))
+    #expect(elapsed < 0.020)
 
     // Dead PID detection
     let deadProbe = HostLivenessProbe(heartbeatURL: heartbeatURL, pidChecker: { _ in false })
@@ -126,10 +126,10 @@ struct AppGroupAndLivenessTests {
     try probe.writeHeartbeat(agedHeartbeat)
 
     // Without responder: times out cleanly within bounded window
-    let start = ContinuousClock.now
+    let start = Date()
     let silent = await probe.probeResponsiveness(timeout: 0.020, center: center)
-    let elapsed = ContinuousClock.now - start
+    let elapsed = Date().timeIntervalSince(start)
     #expect(silent == .stale(agedHeartbeat))
-    #expect(elapsed < .milliseconds(150))
+    #expect(elapsed < 0.150)
   }
 }

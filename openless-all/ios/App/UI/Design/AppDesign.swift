@@ -51,7 +51,7 @@ nonisolated enum AppDesign {
     })
   }
 
-  private static let activeAccentLock = OSAllocatedUnfairLock<AppAccentColor>(initialState: .blue)
+  private static let activeAccentLock = OpenLessLockedValue<AppAccentColor>(initialValue: .blue)
 
   static var currentAccent: AppAccentColor {
     activeAccentLock.withLock { $0 }
@@ -333,10 +333,10 @@ struct OpaqueRouteSurfaceModifier: ViewModifier {
     ZStack {
       PersistentAppBackground(atmospheric: false)
       content
-        .scrollContentBackground(.hidden)
+        .openLessScrollContentBackgroundHidden()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
-    .toolbarBackground(.automatic, for: .navigationBar)
+        .openLessNavigationBarBackgroundAutomatic()
   }
 }
 

@@ -1698,7 +1698,7 @@ struct KubaiLineIcon: View {
     let durationMs = totalDurationMs
     animStart = Date()
     stopTask = Task { @MainActor in
-      try? await Task.sleep(for: .milliseconds(Int(ceil(durationMs)) + 40))
+      try? await Task.sleep(nanoseconds: UInt64(Int(ceil(durationMs)) + 40) * 1_000_000)
       guard !Task.isCancelled else { return }
       animStart = nil
     }
@@ -2385,7 +2385,7 @@ struct KubaiDuotoneIcon: View {
     let durationMs = totalDurationMs
     animStart = Date()
     stopTask = Task { @MainActor in
-      try? await Task.sleep(for: .milliseconds(Int(ceil(durationMs)) + 40))
+      try? await Task.sleep(nanoseconds: UInt64(Int(ceil(durationMs)) + 40) * 1_000_000)
       guard !Task.isCancelled else { return }
       animStart = nil
     }

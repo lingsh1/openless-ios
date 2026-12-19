@@ -661,7 +661,7 @@ final class VoiceSessionUseCase: ObservableObject {
     liveLevel = 0
     elapsedSeconds = 0
     errorMessage = nil
-    let startedAt = ContinuousClock.now
+    let startedAt = Date()
     // Preserve the earliest audio even if the recognition engine is slow to attach.
     let (packets, continuation) = AsyncStream<Data>.makeStream(bufferingPolicy: .bufferingOldest(8_192))
     bufferedPCM = packets
@@ -690,14 +690,14 @@ final class VoiceSessionUseCase: ObservableObject {
       guard self.activeSessionID == intent.sessionID,
             self.cancellingSessionID != intent.sessionID else { throw CancellationError() }
       self.forwardCapturedPCM(sessionLabel: sessionString)
-      Self.captureLog.info("Core ready for \(sessionString, privacy: .public) after \(String(describing: startedAt.duration(to: .now)), privacy: .public)")
+      Self.captureLog.info("Core ready for \(sessionString, privacy: .public) after \(Date().timeIntervalSince(startedAt), privacy: .public)")
     }
     coreStartTask = startCore
     do {
       try await startHardwareCapture(id: intent.sessionID, packets: continuation)
       guard isPreparing(intent.sessionID) else { return }
       transition(to: .recording)
-      Self.captureLog.info("Capture ready for \(sessionString, privacy: .public) after \(String(describing: startedAt.duration(to: .now)), privacy: .public)")
+      Self.captureLog.info("Capture ready for \(sessionString, privacy: .public) after \(Date().timeIntervalSince(startedAt), privacy: .public)")
       scheduleCaptureWatchdog(id: intent.sessionID, phase: .recording, seconds: SharedContract.maxRecordingSeconds)
       Task { @MainActor [weak self] in
         do { try await startCore.value } catch {
@@ -718,7 +718,7 @@ final class VoiceSessionUseCase: ObservableObject {
   private func scheduleCaptureWatchdog(id: UUID, phase: VoicePhase, seconds: Int) {
     captureWatchdogTask?.cancel()
     captureWatchdogTask = Task { @MainActor [weak self] in
-      do { try await Task.sleep(for: .seconds(seconds)) } catch { return }
+      do { try await Task.sleep(nanoseconds: UInt64(seconds) * 1_000_000_000) } catch { return }
       guard let self, self.activeSessionID == id, self.phase == phase else { return }
       self.captureWatchdogTask = nil
       let message = phase == .preparing ? "录音启动超时，请重试。" : "录音已达到时长上限。"

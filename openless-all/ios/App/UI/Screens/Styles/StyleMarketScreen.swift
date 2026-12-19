@@ -88,7 +88,7 @@ struct StyleMarketScreen: View {
         .padding(.top, 12)
         .padding(.bottom, AppDesign.Space.searchBarClearance + 20)
       }
-      .scrollDismissesKeyboard(.interactively)
+      .openLessInteractiveKeyboardDismissal()
       .softScrollEdges([.top, .bottom])
       .refreshable {
         await content.loadMarketStyles(query: searchQuery, forceRefresh: true)
@@ -146,7 +146,7 @@ struct StyleMarketScreen: View {
                   .font(.caption2.monospacedDigit())
                   .foregroundStyle(AppDesign.inkTertiary)
                   .frame(minWidth: 32, alignment: .leading)
-                  .contentTransition(.numericText())
+                  .openLessNumericContentTransition()
               }
               .opacity((likeError?.isEmpty ?? true) ? 1 : 0)
 
@@ -171,7 +171,7 @@ struct StyleMarketScreen: View {
                   .font(.caption2.monospacedDigit())
                   .foregroundStyle(item.liked == true ? AppDesign.danger : AppDesign.inkTertiary)
                   .frame(minWidth: 20, alignment: .leading)
-                  .contentTransition(.numericText())
+                  .openLessNumericContentTransition()
               }
               .padding(.vertical, 4)
               .padding(.horizontal, 4)
@@ -332,7 +332,7 @@ struct StyleMarketDetailView: View {
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(liveSummary.liked == true ? AppDesign.danger : AppDesign.inkSecondary)
                     .frame(minWidth: 20, alignment: .leading)
-                    .contentTransition(.numericText())
+                    .openLessNumericContentTransition()
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)

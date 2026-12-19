@@ -3,7 +3,7 @@ options:
   bundleIdPrefix: app.openless.ios
   developmentLanguage: zh-Hans
   deploymentTarget:
-    iOS: "16.0"
+    iOS: "15.0"
   xcodeVersion: "27.0"
   createIntermediateGroups: true
   defaultConfig: Debug
@@ -21,7 +21,7 @@ settings:
   base:
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
-    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "15.0"
     TARGETED_DEVICE_FAMILY: "1,2"
     GENERATE_INFOPLIST_FILE: NO
     CODE_SIGN_STYLE: Automatic

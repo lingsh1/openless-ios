@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
   name: "OpenLessShared",
-  platforms: [.iOS(.v16), .macOS(.v14)],
+  platforms: [.iOS(.v15), .macOS(.v14)],
   products: [
     .library(name: "OpenLessShared", targets: ["OpenLessShared"]),
   ],

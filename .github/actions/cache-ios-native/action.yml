@@ -12,9 +12,9 @@ runs:
       shell: bash
       env:
         XCODE_VERSION: ${{ inputs.xcode-version }}
-        INPUTS_HASH: ${{ hashFiles('openless-all/ios/scripts/bootstrap.sh', 'openless-all/ios/scripts/bootstrap-local-speech.sh', 'openless-all/ios/scripts/build-rime.sh', 'openless-all/ios/scripts/build-predictions.py', 'openless-all/ios/Resources/Rime/*.yaml') }}
+        INPUTS_HASH: ${{ hashFiles('openless-all/ios/project.yml', 'openless-all/ios/Packages/LocalSpeech/Package.swift', 'openless-all/ios/scripts/bootstrap.sh', 'openless-all/ios/scripts/bootstrap-local-speech.sh', 'openless-all/ios/scripts/build-core.sh', 'openless-all/ios/scripts/build-rime.sh', 'openless-all/ios/scripts/build-predictions.py', 'openless-all/ios/Resources/Rime/*.yaml') }}
       run: |
-        echo "key=ios-native-v6-$RUNNER_ARCH-$XCODE_VERSION-$INPUTS_HASH" >> "$GITHUB_OUTPUT"
+        echo "key=ios-native-v7-$RUNNER_ARCH-$XCODE_VERSION-$INPUTS_HASH" >> "$GITHUB_OUTPUT"
         cat <<'PATHS' >> "$GITHUB_OUTPUT"
         paths<<END_PATHS
         openless-all/ios/.build-tools/XcodeGen/.build/release/xcodegen

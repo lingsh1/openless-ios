@@ -37,12 +37,12 @@ struct HomeScreen: View {
         }
       }
     }
-    .scrollContentBackground(.hidden)
+        .openLessScrollContentBackgroundHidden()
     .background { PersistentAppBackground() }
     .softScrollEdges([.top, .bottom])
     .navigationTitle("OpenLess")
     .navigationBarTitleDisplayMode(.large)
-    .toolbarBackground(.automatic, for: .navigationBar)
+        .openLessNavigationBarBackgroundAutomatic()
     .toolbar {
       ToolbarItem(placement: .topBarLeading) {
         OpenLessBrandMark(size: 26)

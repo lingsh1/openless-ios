@@ -85,7 +85,7 @@ jobs:
           targets: aarch64-apple-ios
           cache-key: ios-device-${{ steps.xcode.outputs.version }}
           profile: release
-          workspaces: openless-all/ios/CoreHost -> ../.build/core-ios16
+          workspaces: openless-all/ios/CoreHost -> ../.build/core-ios15
       - name: Build, validate and package unsigned IPA
         env:
           IPA_OUT_DIR: ${{ runner.temp }}/openless-ios-ipa

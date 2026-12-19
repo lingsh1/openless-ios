@@ -156,7 +156,7 @@ struct TranslationScreen: View {
         .padding(.top, 12)
         .padding(.bottom, AppDesign.Space.searchBarClearance + 20)
       }
-      .scrollDismissesKeyboard(.interactively)
+      .openLessInteractiveKeyboardDismissal()
       .softScrollEdges([.top, .bottom])
       .refreshable {
         await content.loadTranslationTargets()
@@ -359,7 +359,7 @@ private struct AddTranslationTargetSheet: View {
   }
 
   var body: some View {
-    NavigationStack {
+    OpenLessNavigationStack {
       List(filtered) { lang in
         Button {
           onSelect(lang)
@@ -375,8 +375,8 @@ private struct AddTranslationTargetSheet: View {
         }
         .listRowBackground(AppDesign.surface)
       }
-      .scrollDismissesKeyboard(.interactively)
-      .scrollContentBackground(.hidden)
+      .openLessInteractiveKeyboardDismissal()
+      .openLessScrollContentBackgroundHidden()
       .searchable(text: $query, prompt: "搜索语言")
       .navigationTitle("添加翻译目标")
       .navigationBarTitleDisplayMode(.inline)
@@ -386,7 +386,7 @@ private struct AddTranslationTargetSheet: View {
         }
       }
     }
-    .presentationDetents([.medium, .large])
+    .openLessMediumLargeSheet()
     .liquidGlassSheetPresentation()
     .sheetContentEntrance()
   }

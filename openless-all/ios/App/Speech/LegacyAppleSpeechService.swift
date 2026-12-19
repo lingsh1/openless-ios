@@ -3,7 +3,7 @@ import Foundation
 import OpenLessShared
 import Speech
 
-/// Pure on-device Apple recognizer fallback for iOS 16–25 (`SFSpeechRecognizer`).
+/// Pure on-device Apple recognizer fallback for iOS 15–25 (`SFSpeechRecognizer`).
 /// Enforces `requiresOnDeviceRecognition = true` so audio is never silently uploaded to Apple servers,
 /// resolves dynamic locales across Simplified/Traditional Chinese, English, Japanese, and Korean,
 /// and streams volatile partial results via `onPartial`.
@@ -152,7 +152,7 @@ final class LegacyAppleSpeechService: AppleSpeechBackend {
         try await withCheckedThrowingContinuation { continuation in
           completion = continuation
           finalDeadline = Task { [weak self] in
-            do { try await Task.sleep(for: .seconds(8)) } catch { return }
+            do { try await Task.sleep(nanoseconds: 8_000_000_000) } catch { return }
             guard let self, self.sessionID == id else { return }
             self.resolveWaiter(error: VoiceFailure.recognition("系统识别结束超时，请重试。"))
           }

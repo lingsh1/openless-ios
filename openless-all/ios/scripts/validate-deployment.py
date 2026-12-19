@@ -9,7 +9,7 @@ from pathlib import Path
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("files", nargs="*", type=Path)
 parser.add_argument("--app", type=Path)
-parser.add_argument("--max-ios", default="16.0")
+parser.add_argument("--max-ios", default="15.0")
 args = parser.parse_args()
 
 

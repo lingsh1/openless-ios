@@ -124,7 +124,7 @@ struct SettingsScreen: View {
         .padding(.top, 8)
         .padding(.bottom, AppDesign.Space.dockClearance)
       }
-      .scrollDismissesKeyboard(.interactively)
+      .openLessInteractiveKeyboardDismissal()
       .onChange(of: scrollToTopTick) { _ in
         withAnimation(AppDesign.Motion.resolve(AppDesign.Motion.quickSpring, reduceMotion: reduceMotion)) {
           scrollProxy.scrollTo("settingsTopAnchor", anchor: .top)
@@ -144,7 +144,7 @@ struct SettingsScreen: View {
       get: { search.titleCollapsed },
       set: { search.titleCollapsed = $0 }
     )))
-    .scrollContentBackground(.hidden)
+        .openLessScrollContentBackgroundHidden()
     .background { PersistentAppBackground() }
     .softScrollEdges([.top, .bottom])
     .navigationTitle("设置")
@@ -154,7 +154,7 @@ struct SettingsScreen: View {
       versionTapCount = 0
     }
     .navigationBarTitleDisplayMode(.large)
-    .toolbarBackground(.automatic, for: .navigationBar)
+        .openLessNavigationBarBackgroundAutomatic()
     .toolbar {
       // Only hide the inline centered "设置" title when scrolled into the top bar's search path.
       // Observing `searchFilter.hideInlineTitle` instead of `search.isOpen` guarantees ZERO
@@ -426,7 +426,7 @@ struct SettingsScreen: View {
     versionTapCount += 1
     tapResetTask?.cancel()
     tapResetTask = Task { @MainActor in
-      do { try await Task.sleep(for: .seconds(1.5)) } catch { return }
+      do { try await Task.sleep(nanoseconds: 1_500_000_000) } catch { return }
       tapResetTask = nil
       versionTapCount = 0
     }
@@ -637,7 +637,7 @@ struct SettingsTopMorphSearchBar: View {
       // Defer software keyboard IPC slightly until the Liquid Glass capsule finishes its
       // primary leftward expansion so Metal refraction runs at a locked 120Hz without hitching.
       focusTask = Task { @MainActor in
-        try? await Task.sleep(for: .milliseconds(175))
+        try? await Task.sleep(nanoseconds: 175_000_000)
         guard !Task.isCancelled, searchOpen else { return }
         searchFocused = true
         accessibilityFocusTarget = .textField
@@ -657,7 +657,7 @@ struct SettingsTopMorphSearchBar: View {
       searchOpen = false
     }
     Task { @MainActor in
-      try? await Task.sleep(for: .milliseconds(60))
+      try? await Task.sleep(nanoseconds: 60_000_000)
       guard !searchOpen else { return }
       accessibilityFocusTarget = .openButton
     }

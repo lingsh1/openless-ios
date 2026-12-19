@@ -1,6 +1,6 @@
 import SwiftUI
 
-// MARK: - Reusable Flat 2D Shimmer Skeleton Primitives (iOS 16.0+)
+// MARK: - Reusable Flat 2D Shimmer Skeleton Primitives (iOS 15.0+)
 
 /// Single synchronized diagonal shimmer sweep applied once at the list container level,
 /// replacing dozens of per-block `GeometryReader`s and out-of-phase infinite animations.

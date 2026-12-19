@@ -67,7 +67,7 @@ public struct SenseVoiceManifestFile: Equatable, Sendable {
 public enum SenseVoiceModelFormat: String, Equatable, Sendable {
   /// CoreML ANE INT8 package for iOS 17+ / macOS 14+ (~229 MiB).
   case coreMLANE
-  /// Sherpa-ONNX INT8 package for iOS 16 fallback (~229 MiB).
+  /// Sherpa-ONNX INT8 package for iOS 15 fallback (~229 MiB).
   case onnxINT8
 
   public static var preferredForCurrentDevice: SenseVoiceModelFormat {
@@ -617,7 +617,7 @@ public actor SenseVoiceModelManager {
             lastErrorDetail = error.localizedDescription
           }
           if attempt < 2 {
-            try await Task.sleep(for: .milliseconds(500))
+            try await Task.sleep(nanoseconds: 500_000_000)
           }
         }
       }

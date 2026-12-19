@@ -15,7 +15,7 @@ build_one() {
     local sdk=iphoneos
     [ "$platform" != simulator ] || sdk=iphonesimulator
     args+=(-DCMAKE_SYSTEM_NAME=iOS "-DCMAKE_OSX_SYSROOT=$(xcrun --sdk "$sdk" --show-sdk-path)"
-      -DCMAKE_OSX_DEPLOYMENT_TARGET=16.0 -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=BOTH
+      -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=BOTH
       -DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=BOTH -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=BOTH)
   fi
   for dep in marisa-trie yaml-cpp leveldb; do

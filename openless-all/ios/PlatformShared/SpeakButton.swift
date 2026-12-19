@@ -45,7 +45,7 @@ struct DictusVoiceCapsuleButton: View {
         if newPhase == .preparing {
           showDelayedPreparingSpinner = false
           preparingDelayTask = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(300))
+            try? await Task.sleep(nanoseconds: 300_000_000)
             guard !Task.isCancelled else { return }
             showDelayedPreparingSpinner = true
           }

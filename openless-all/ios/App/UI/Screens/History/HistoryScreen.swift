@@ -123,7 +123,7 @@ struct HistoryScreen: View {
         .padding(.top, 12)
         .padding(.bottom, AppDesign.Space.searchBarClearance + 24)
       }
-      .scrollDismissesKeyboard(.interactively)
+      .openLessInteractiveKeyboardDismissal()
       .softScrollEdges([.top, .bottom])
       .refreshable {
         await content.loadHistory(query: searchQuery, fromDate: filterFromDate, toDate: filterToDate)
@@ -401,7 +401,7 @@ struct HistoryScreen: View {
     }
 
     Task { @MainActor in
-      try? await Task.sleep(for: .milliseconds(185))
+      try? await Task.sleep(nanoseconds: 185_000_000)
       withAnimation(AppDesign.Motion.resolve(.spring(response: 0.34, dampingFraction: 0.88), reduceMotion: reduceMotion)) {
         if exitSelection {
           showSelectionRings = false
@@ -412,7 +412,7 @@ struct HistoryScreen: View {
           content.hideScheduledHistory(ids: ids)
         }
       }
-      try? await Task.sleep(for: .milliseconds(300))
+      try? await Task.sleep(nanoseconds: 300_000_000)
       var transaction = Transaction()
       transaction.disablesAnimations = true
       withTransaction(transaction) {
@@ -473,7 +473,7 @@ private struct HistoryDateFilterSheet: View {
   }
 
   var body: some View {
-    NavigationStack {
+    OpenLessNavigationStack {
       Form {
         Section {
           Toggle("起始日期", isOn: $enableFrom)
@@ -513,7 +513,7 @@ private struct HistoryDateFilterSheet: View {
         }
       }
     }
-    .presentationDetents([.medium])
+    .openLessMediumSheet()
     .liquidGlassSheetPresentation()
   }
 }
@@ -717,7 +717,7 @@ struct HistoryDetailView: View {
                     if liveEntry.canExportAudio {
                       // Always reserve 44x44 share slot on frame 0 so async audioURL resolution never compresses the row.
                       if let audioURL {
-                        ShareLink(item: audioURL) {
+                        OpenLessShareLink(item: audioURL) {
                           KubaiLineIcon(.share, size: 17, strokeWidth: 2.0)
                             .foregroundStyle(AppDesign.accent)
                             .frame(width: 36, height: 36)

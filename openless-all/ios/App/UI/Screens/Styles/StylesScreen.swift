@@ -91,12 +91,12 @@ struct StylesScreen: View {
         }
       }
     }
-    .scrollContentBackground(.hidden)
+      .openLessScrollContentBackgroundHidden()
     .background { PersistentAppBackground() }
     .softScrollEdges([.top, .bottom])
     .navigationTitle(router.stylesSelectionMode ? "选择风格" : "风格")
     .navigationBarTitleDisplayMode(.large)
-    .toolbarBackground(.automatic, for: .navigationBar)
+      .openLessNavigationBarBackgroundAutomatic()
     .toolbar {
       ToolbarItemGroup(placement: .topBarTrailing) {
         if router.stylesSelectionMode {
@@ -166,7 +166,7 @@ struct StylesScreen: View {
       } else if let previousID = lastLiftedStyleID {
         lastLiftedStyleID = nil
         Task { @MainActor in
-          try? await Task.sleep(for: .milliseconds(60))
+          try? await Task.sleep(nanoseconds: 60_000_000)
           focusedStyleID = previousID
         }
       }
@@ -413,7 +413,7 @@ struct StylesScreen: View {
       departingIDs.formUnion(ids)
     }
     Task { @MainActor in
-      try? await Task.sleep(for: .milliseconds(185))
+      try? await Task.sleep(nanoseconds: 185_000_000)
       let removedLocally = { content.removeStylePacksLocally(ids: ids) }
       withAnimation(AppDesign.Motion.resolve(.spring(response: 0.34, dampingFraction: 0.88), reduceMotion: reduceMotion)) {
         if exitSelection {
@@ -425,9 +425,9 @@ struct StylesScreen: View {
       }
       do {
         try await content.commitDeleteStylePacks(ids: ids)
-        try? await Task.sleep(for: .milliseconds(60))
+        try? await Task.sleep(nanoseconds: 60_000_000)
         dialogAPI.showToast("已移除", tone: .success)
-        try? await Task.sleep(for: .milliseconds(300))
+        try? await Task.sleep(nanoseconds: 300_000_000)
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction) {
@@ -694,7 +694,7 @@ private struct StylePromptEditorSheet: View {
   }
 
   var body: some View {
-    NavigationStack {
+    OpenLessNavigationStack {
       Form {
         Section("名称") {
           TextField("名称", text: $name)

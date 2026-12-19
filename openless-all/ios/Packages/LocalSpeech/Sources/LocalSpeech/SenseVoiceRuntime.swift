@@ -238,7 +238,7 @@ enum SenseVoiceChunker {
 /// - **Apple Neural Engine (ANE) primary path** on iOS 17+ / macOS 14+ physical devices via
 ///   CoreML (`SenseVoicePreprocessor.mlmodelc` + `SenseVoiceSmall_int8.mlmodelc` + `vocab.json`),
 ///   achieving ~15–25ms inference per utterance with zero CPU spikes and zero reload on language switches.
-/// - **ONNX Runtime fallback** (`model.int8.onnx` + `tokens.txt`) on iOS 16 / simulator when present.
+/// - **ONNX Runtime fallback** (`model.int8.onnx` + `tokens.txt`) on iOS 15 / simulator when present.
 /// - Automatic **180-second idle eviction** plus explicit `releaseNow()` for memory warnings.
 /// - VAD-assisted pause-boundary chunk pre-decoding (`transcribeChunkedStream`) for fast long dictation.
 public actor SenseVoiceRuntime {
@@ -394,7 +394,7 @@ public actor SenseVoiceRuntime {
               return (true, value)
             }
             group.addTask {
-              try? await Task.sleep(for: .milliseconds(1_500))
+              try? await Task.sleep(nanoseconds: 1_500_000_000)
               return (false, nil)
             }
             let first = await group.next() ?? (false, nil)

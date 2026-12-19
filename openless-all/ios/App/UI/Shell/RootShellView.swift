@@ -461,7 +461,7 @@ private struct RootBottomChromeHost: View {
       } else if fabOverlayMounted {
         let delayMs: UInt64 = reduceMotion ? 160 : 350
         fabUnmountTask = Task { @MainActor in
-          try? await Task.sleep(for: .milliseconds(delayMs))
+          try? await Task.sleep(nanoseconds: delayMs * 1_000_000)
           guard !Task.isCancelled, !fabMenuActive else { return }
           fabOverlayMounted = false
         }
@@ -777,15 +777,15 @@ struct RootShellView: View {
     for tab: PrimaryTab,
     @ViewBuilder root: () -> Root
   ) -> some View {
-    NavigationStack(path: router.pathBinding(for: tab)) {
+    OpenLessNavigationStackWithPath(path: router.pathBinding(for: tab)) {
       root()
-        .navigationDestination(for: AppRoute.self) { route in
+        .openLessNavigationDestination(for: AppRoute.self) { route in
           destinationView(for: route)
         }
-        .toolbar(.hidden, for: .tabBar)
+        .openLessHiddenTabBar()
     }
     .tint(AppDesign.accentColor(for: appAccentColor))
-    .toolbar(.hidden, for: .tabBar)
+    .openLessHiddenTabBar()
     .tag(tab)
   }
 
@@ -1547,7 +1547,7 @@ private struct FABFlyoutMenuCard: View {
         hoveredIndex = nil
         let targetTab = selectedTab
         tabSyncTask = Task { @MainActor in
-          try? await Task.sleep(for: .milliseconds(reduceMotion ? 0 : 320))
+          try? await Task.sleep(nanoseconds: UInt64(reduceMotion ? 0 : 320) * 1_000_000)
           guard !Task.isCancelled, !isOpen else { return }
           displayTab = targetTab
         }
@@ -1585,10 +1585,10 @@ private struct FABFlyoutMenuCard: View {
     guard !reduceMotion else { return }
     let snapshot = menuItems
     waveTask = Task { @MainActor in
-      try? await Task.sleep(for: .milliseconds(95))
+      try? await Task.sleep(nanoseconds: 95_000_000)
       for (index, item) in snapshot.enumerated() {
         if index > 0 {
-          try? await Task.sleep(for: .milliseconds(45))
+          try? await Task.sleep(nanoseconds: 45_000_000)
         }
         guard !Task.isCancelled else { return }
         itemPulses[item, default: 0] += 1
@@ -1893,7 +1893,7 @@ private struct RootCenterLiftView: View {
       lifted = false
     }
     dismissTask = Task { @MainActor in
-      try? await Task.sleep(for: .milliseconds(320))
+      try? await Task.sleep(nanoseconds: 320_000_000)
       guard !Task.isCancelled, dismissGeneration == gen else { return }
       onDismiss()
       after?()
@@ -1978,8 +1978,8 @@ struct SelectionActionDockBar: View {
     let base = Text(selectedCount > 0 ? "已选 \(selectedCount) 项" : emptyTitle)
       .font(.subheadline.weight(.semibold).monospacedDigit())
       .foregroundStyle(AppDesign.ink)
-      .contentTransition(reduceMotion ? .identity : .numericText())
-      .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: selectedCount)
+      .openLessNumericContentTransition(reduceMotion: reduceMotion)
+      .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: selectedCount)
       .frame(maxWidth: .infinity)
       .frame(height: 48)
       .liquidGlassCapsule(interactive: false)

@@ -122,7 +122,7 @@ struct AccountSettingsScreen: View {
         initialLoadInFlight = true
       } else {
         // Let push transition settle at 120Hz before refreshing sync state in the background.
-        try? await Task.sleep(for: .milliseconds(180))
+        try? await Task.sleep(nanoseconds: 180_000_000)
         guard !Task.isCancelled else { return }
       }
       await account.load(forceRefreshSync: true)
@@ -609,7 +609,7 @@ private struct SyncPasswordSheet: View {
   }
 
   var body: some View {
-    NavigationStack {
+    OpenLessNavigationStack {
       Form {
         if mode == .change {
           Section("当前密码") {
@@ -703,7 +703,7 @@ private struct SyncPasswordSheet: View {
       }
     }
     .sheetContentEntrance()
-    .presentationDetents([.medium, .large])
+    .openLessMediumLargeSheet()
     .liquidGlassSheetPresentation()
   }
 
@@ -748,7 +748,7 @@ private struct SyncServerOriginSheet: View {
   }
 
   var body: some View {
-    NavigationStack {
+    OpenLessNavigationStack {
       Form {
         Section("同步服务器地址") {
           TextField("https://sync.openless.app", text: $origin)
@@ -784,7 +784,7 @@ private struct SyncServerOriginSheet: View {
       }
     }
     .sheetContentEntrance()
-    .presentationDetents([.medium])
+    .openLessMediumSheet()
     .liquidGlassSheetPresentation()
   }
 }
@@ -813,7 +813,7 @@ private struct SyncConflictResolutionSheet: View {
   }
 
   var body: some View {
-    NavigationStack {
+    OpenLessNavigationStack {
       List {
         Section("恢复方式") {
           Picker("恢复方式", selection: $mode) {
@@ -891,7 +891,7 @@ private struct SyncConflictResolutionSheet: View {
       }
     }
     .sheetContentEntrance()
-    .presentationDetents([.medium, .large])
+    .openLessMediumLargeSheet()
     .liquidGlassSheetPresentation()
   }
 
