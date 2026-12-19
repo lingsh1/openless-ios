@@ -31,7 +31,7 @@ public enum AppLanguage: String, CaseIterable, Codable, Sendable {
       if lower.hasPrefix("zh") { return "zh-Hans" }
       if lower.hasPrefix("en") { return "en" }
     }
-    if currentLocale.language.languageCode?.identifier == "zh" {
+    if currentLocale.languageCode?.lowercased() == "zh" {
       return "zh-Hans"
     }
     return "en"
