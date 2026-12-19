@@ -508,6 +508,7 @@ struct DictusToolbarView: View {
 /// Natural wrapping row layout for expanded Chinese/English candidates.
 /// Measures every word's true intrinsic width (never overflows 3+ char words into neighbors)
 /// and distributes remaining row space cleanly with zero Liquid Glass fusion or backdrop corruption.
+@available(iOS 16.0, *)
 private struct CandidateFlowLayout: Layout {
   var horizontalSpacing: CGFloat = 7
   var verticalSpacing: CGFloat = 7
@@ -653,6 +654,36 @@ struct KeyboardCandidateDrawerView: View {
   @ObservedObject var model: KeyboardChromeModel
   @Environment(\.colorScheme) private var colorScheme
 
+  @ViewBuilder
+  private func candidateTile(index: Int, candidate: String) -> some View {
+    Button {
+      model.onSelectCandidate(index)
+    } label: {
+      ZStack {
+        Text(verbatim: candidate)
+          .font(.system(size: 18, weight: .semibold))
+          .lineLimit(1)
+          .fixedSize(horizontal: true, vertical: false)
+          .hidden()
+          .accessibilityHidden(true)
+        Text(verbatim: candidate)
+          .font(.system(size: 18, weight: index == 0 ? .semibold : .regular))
+          .foregroundStyle(.primary)
+          .lineLimit(1)
+          .fixedSize(horizontal: true, vertical: false)
+      }
+      .padding(.horizontal, 14)
+      .frame(minHeight: 44)
+      .frame(maxWidth: .infinity)
+      .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+    .buttonStyle(CandidateTileButtonStyle())
+    .onAppear {
+      if model.hasMoreCandidates && index >= model.candidates.count - 6 {
+        model.onLoadMoreCandidates()
+      }
+    }
+  }
   var body: some View {
     VStack(spacing: 0) {
       Rectangle()
@@ -660,34 +691,16 @@ struct KeyboardCandidateDrawerView: View {
         .frame(height: 0.5)
 
       ScrollView(.vertical, showsIndicators: true) {
-        CandidateFlowLayout(horizontalSpacing: 7, verticalSpacing: 7, minItemWidth: 60) {
-          ForEach(Array(model.candidates.enumerated()), id: \.offset) { index, candidate in
-            Button {
-              model.onSelectCandidate(index)
-            } label: {
-              ZStack {
-                Text(verbatim: candidate)
-                  .font(.system(size: 18, weight: .semibold))
-                  .lineLimit(1)
-                  .fixedSize(horizontal: true, vertical: false)
-                  .hidden()
-                  .accessibilityHidden(true)
-                Text(verbatim: candidate)
-                  .font(.system(size: 18, weight: index == 0 ? .semibold : .regular))
-                  .foregroundStyle(.primary)
-                  .lineLimit(1)
-                  .fixedSize(horizontal: true, vertical: false)
-              }
-              .padding(.horizontal, 14)
-              .frame(minHeight: 44)
-              .frame(maxWidth: .infinity)
-              .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        if #available(iOS 16.0, *) {
+          CandidateFlowLayout(horizontalSpacing: 7, verticalSpacing: 7, minItemWidth: 60) {
+            ForEach(Array(model.candidates.enumerated()), id: \.offset) { index, candidate in
+              candidateTile(index: index, candidate: candidate)
             }
-            .buttonStyle(CandidateTileButtonStyle())
-            .onAppear {
-              if model.hasMoreCandidates && index >= model.candidates.count - 6 {
-                model.onLoadMoreCandidates()
-              }
+          }
+        } else {
+          LazyVGrid(columns: [GridItem(.adaptive(minimum: 60), spacing: 7)], spacing: 7) {
+            ForEach(Array(model.candidates.enumerated()), id: \.offset) { index, candidate in
+              candidateTile(index: index, candidate: candidate)
             }
           }
         }

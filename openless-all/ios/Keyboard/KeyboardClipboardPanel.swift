@@ -58,6 +58,33 @@ struct KeyboardClipboardPanel: View {
       : .timingCurve(0.32, 0.72, 0.0, 1.0, duration: 0.40)
   }
 
+  @ViewBuilder
+  private var importButton: some View {
+    if #available(iOS 16.0, *) {
+      PasteButton(payloadType: String.self) { items in
+        model.onImport(items)
+      }
+      .labelStyle(.iconOnly)
+      .buttonBorderShape(.capsule)
+      .tint(KeyboardThemeColors.voicePrimaryColor)
+      .frame(minWidth: 42, minHeight: 42)
+      .contentShape(Rectangle())
+      .accessibilityLabel(Text(verbatim: localizer.text("保存当前剪贴板")))
+      .accessibilityIdentifier("keyboardClipboardImport")
+    } else {
+      Button {
+        model.onImport(UIPasteboard.general.strings ?? [])
+      } label: {
+        Image(systemName: "doc.on.clipboard")
+          .font(.system(size: 17, weight: .semibold))
+          .foregroundStyle(KeyboardThemeColors.voicePrimaryColor)
+          .frame(minWidth: 42, minHeight: 42)
+          .contentShape(Rectangle())
+      }
+      .accessibilityLabel(Text(verbatim: localizer.text("保存当前剪贴板")))
+      .accessibilityIdentifier("keyboardClipboardImport")
+    }
+  }
   var body: some View {
     VStack(spacing: 6) {
       header
@@ -163,16 +190,7 @@ struct KeyboardClipboardPanel: View {
           action: model.onRefreshSystemClipboard
         )
 
-        PasteButton(payloadType: String.self) { items in
-          model.onImport(items)
-        }
-        .labelStyle(.iconOnly)
-        .buttonBorderShape(.capsule)
-        .tint(KeyboardThemeColors.voicePrimaryColor)
-        .frame(minWidth: 42, minHeight: 42)
-        .contentShape(Rectangle())
-        .accessibilityLabel(Text(verbatim: localizer.text("保存当前剪贴板")))
-        .accessibilityIdentifier("keyboardClipboardImport")
+        importButton
 
         Menu {
           Button(role: .destructive) {
