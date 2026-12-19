@@ -691,16 +691,18 @@ struct KeyboardCandidateDrawerView: View {
         .frame(height: 0.5)
 
       ScrollView(.vertical, showsIndicators: true) {
-        if #available(iOS 16.0, *) {
-          CandidateFlowLayout(horizontalSpacing: 7, verticalSpacing: 7, minItemWidth: 60) {
-            ForEach(Array(model.candidates.enumerated()), id: \.offset) { index, candidate in
-              candidateTile(index: index, candidate: candidate)
+        Group {
+          if #available(iOS 16.0, *) {
+            CandidateFlowLayout(horizontalSpacing: 7, verticalSpacing: 7, minItemWidth: 60) {
+              ForEach(Array(model.candidates.enumerated()), id: \.offset) { index, candidate in
+                candidateTile(index: index, candidate: candidate)
+              }
             }
-          }
-        } else {
-          LazyVGrid(columns: [GridItem(.adaptive(minimum: 60), spacing: 7)], spacing: 7) {
-            ForEach(Array(model.candidates.enumerated()), id: \.offset) { index, candidate in
-              candidateTile(index: index, candidate: candidate)
+          } else {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 60), spacing: 7)], spacing: 7) {
+              ForEach(Array(model.candidates.enumerated()), id: \.offset) { index, candidate in
+                candidateTile(index: index, candidate: candidate)
+              }
             }
           }
         }
