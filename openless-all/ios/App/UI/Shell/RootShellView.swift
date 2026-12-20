@@ -777,12 +777,11 @@ struct RootShellView: View {
     for tab: PrimaryTab,
     @ViewBuilder root: @escaping () -> Root
   ) -> some View {
-    OpenLessNavigationStackWithPath(path: router.pathBinding(for: tab)) {
-      root()
-        .openLessNavigationDestination(for: AppRoute.self) { route in
-          destinationView(for: route)
-        }
-        .openLessHiddenTabBar()
+    OpenLessNavigationStackWithPath(
+      path: router.pathBinding(for: tab),
+      destination: destinationView
+    ) {
+      root().openLessHiddenTabBar()
     }
     .tint(AppDesign.accentColor(for: appAccentColor))
     .openLessHiddenTabBar()

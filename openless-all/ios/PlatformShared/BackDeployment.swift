@@ -20,38 +20,63 @@ struct OpenLessNavigationStack<Content: View>: View {
   }
 }
 
-struct OpenLessNavigationStackWithPath<Data: Hashable, Content: View>: View {
+struct OpenLessNavigationStackWithPath<Data: Hashable, Content: View, Destination: View>: View {
   private let path: Binding<[Data]>
   private let content: () -> Content
+  private let destination: (Data) -> Destination
 
-  init(path: Binding<[Data]>, @ViewBuilder content: @escaping () -> Content) {
+  init(
+    path: Binding<[Data]>,
+    @ViewBuilder content: @escaping () -> Content,
+    @ViewBuilder destination: @escaping (Data) -> Destination
+  ) {
     self.path = path
     self.content = content
+    self.destination = destination
   }
 
   @ViewBuilder
   var body: some View {
     if #available(iOS 16.0, *) {
-      NavigationStack(path: path) { content() }
+      NavigationStack(path: path) {
+        content().navigationDestination(for: Data.self, destination: destination)
+      }
     } else {
-      NavigationView { content() }
+      NavigationView {
+        content().background(legacyRouteLink(at: 0))
+      }
+      .navigationViewStyle(StackNavigationViewStyle())
     }
+  }
+
+  @ViewBuilder
+  private func legacyRouteLink(at index: Int) -> some View {
+    if index < path.wrappedValue.count {
+      NavigationLink(
+        destination: destination(path.wrappedValue[index])
+          .background(legacyRouteLink(at: index + 1)),
+        isActive: routeIsActive(at: index)
+      ) {
+        EmptyView()
+      }
+      .hidden()
+    } else {
+      EmptyView()
+    }
+  }
+
+  private func routeIsActive(at index: Int) -> Binding<Bool> {
+    Binding(
+      get: { path.wrappedValue.count > index },
+      set: { isActive in
+        guard !isActive, path.wrappedValue.count > index else { return }
+        path.wrappedValue = Array(path.wrappedValue.prefix(index))
+      }
+    )
   }
 }
 
 extension View {
-  @ViewBuilder
-  func openLessNavigationDestination<Data: Hashable, Destination: View>(
-    for data: Data.Type,
-    @ViewBuilder destination: @escaping (Data) -> Destination
-  ) -> some View {
-    if #available(iOS 16.0, *) {
-      navigationDestination(for: data, destination: destination)
-    } else {
-      self
-    }
-  }
-
   @ViewBuilder
   func openLessHiddenTabBar() -> some View {
     if #available(iOS 16.0, *) {

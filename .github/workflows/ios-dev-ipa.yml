@@ -2,7 +2,7 @@ name: iOS Dev IPA
 
 on:
   push:
-    branches: [design/mobile-ios-ui-baseline]
+    branches: [design/mobile-ios-ui-baseline, ios15-ipa]
     paths:
       - openless-all/ios/**
       - .github/workflows/ios-dev-ipa.yml
@@ -86,20 +86,25 @@ jobs:
           cache-key: ios-device-${{ steps.xcode.outputs.version }}
           profile: release
           workspaces: openless-all/ios/CoreHost -> ../.build/core-ios15
-      - name: Build, validate and package unsigned IPA
+      - name: Build unsigned IPA and generate separate TrollStore IPA
         env:
           IPA_OUT_DIR: ${{ runner.temp }}/openless-ios-ipa
         run: |
           set -euo pipefail
           node scripts/cicd/cli.mjs ios --target device --mode release --signing unsigned --output-dir "$IPA_OUT_DIR"
           mv "$IPA_OUT_DIR/SHA256SUMS" "$IPA_OUT_DIR/SHA256SUMS.txt"
-          (cd "$IPA_OUT_DIR" && shasum -a 256 -c SHA256SUMS.txt)
+          brew install ldid
+          unsigned_ipa="$(find "$IPA_OUT_DIR" -maxdepth 1 -type f -name '*-unsigned.ipa' -print -quit)"
+          test -n "$unsigned_ipa"
+          trollstore_ipa="${unsigned_ipa%-unsigned.ipa}-trollstore.ipa"
+          python3 openless-all/ios/scripts/trollstore-ipa.py "$unsigned_ipa" "$trollstore_ipa"
+          (cd "$IPA_OUT_DIR" && shasum -a 256 "$(basename "$trollstore_ipa")" >> SHA256SUMS.txt && shasum -a 256 -c SHA256SUMS.txt)
       - name: Verify shared sources untouched
         run: git diff --exit-code -- openless-all/app
       - name: Test SenseVoice model installation
         working-directory: openless-all/ios
         run: swift test --package-path Packages/LocalSpeech
-      - name: Upload unsigned iOS Dev IPA
+      - name: Upload unsigned and TrollStore iOS IPAs
         uses: actions/upload-artifact@v6
         with:
           name: openless-ios-dev-ipa-${{ github.sha }}
