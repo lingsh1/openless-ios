@@ -26,6 +26,15 @@ jobs:
           persist-credentials: false
       - name: Verify shared sources untouched
         run: git diff --exit-code HEAD -- openless-all/app
+      - name: Typecheck iOS 15 compatibility views
+        run: |
+          xcrun --sdk iphoneos swiftc -typecheck -parse-as-library \
+            -swift-version 6 -default-isolation MainActor \
+            -enable-upcoming-feature InferIsolatedConformances \
+            -enable-upcoming-feature NonisolatedNonsendingByDefault \
+            -application-extension -target arm64-apple-ios15.0 \
+            -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" \
+            openless-all/ios/PlatformShared/BackDeployment.swift
       - name: Test interface localization resources
         run: python3 openless-all/ios/scripts/test-interface-resources.py
       - name: Prepare isolated mobile Core

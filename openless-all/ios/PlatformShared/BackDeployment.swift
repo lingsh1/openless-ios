@@ -49,9 +49,12 @@ struct OpenLessNavigationStackWithPath<Data: Hashable, Content: View, Destinatio
     }
   }
 
-  @ViewBuilder
-  private func legacyRouteLink(at index: Int) -> some View {
-    if index < path.wrappedValue.count {
+  // Recursive links need a concrete return type to keep the view type finite.
+  private func legacyRouteLink(at index: Int) -> AnyView {
+    guard index < path.wrappedValue.count else {
+      return AnyView(EmptyView())
+    }
+    return AnyView(
       NavigationLink(
         destination: destination(path.wrappedValue[index])
           .background(legacyRouteLink(at: index + 1)),
@@ -60,9 +63,7 @@ struct OpenLessNavigationStackWithPath<Data: Hashable, Content: View, Destinatio
         EmptyView()
       }
       .hidden()
-    } else {
-      EmptyView()
-    }
+    )
   }
 
   private func routeIsActive(at index: Int) -> Binding<Bool> {
