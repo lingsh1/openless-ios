@@ -457,6 +457,7 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
         self.requestPiPStartWhenReady(attempt: attempt + 1)
       }
   }
+  }
 
   private func scheduleStartTimeout(seconds: Int = 6) {
     startTimeoutTask?.cancel()
