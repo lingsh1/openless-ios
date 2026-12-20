@@ -498,7 +498,7 @@ struct FieldMessageSlot: View {
       .font(.caption)
       .foregroundStyle(hasError ? AppDesign.danger : AppDesign.inkTertiary)
       .opacity(hasError || hasHint ? 1 : 0)
-      .lineLimit(lines, reservesSpace: true)
+      .openLessReservedLineLimit(lines)
       .minimumScaleFactor(lines == 1 ? 0.85 : 0.9)
       .frame(maxWidth: .infinity, alignment: .leading)
       .animation(.easeOut(duration: 0.16), value: displayText)

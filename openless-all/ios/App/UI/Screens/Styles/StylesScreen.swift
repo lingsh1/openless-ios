@@ -224,7 +224,7 @@ struct StylesScreen: View {
           router.push(.styleDetail(style))
         }
       }
-      compactStyleCard(style: style, isActive: isActive, isSelecting: isSelecting)
+      let card = compactStyleCard(style: style, isActive: isActive, isSelecting: isSelecting)
         .registerGlobalFrame(id: style.id, in: cardFrameRegistry)
         .opacity(isLiftedSource ? 0 : 1)
         .accessibilityFocused($focusedStyleID, equals: style.id)
@@ -238,17 +238,29 @@ struct StylesScreen: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityAddTraits((isSelecting ? selected : isActive) ? .isSelected : [])
         .accessibilityAction { activate() }
-        .accessibilityActions {
-          if !isSelecting {
-            Button("更多操作") { presentCenteredLift(for: style, isActive: isActive) }
-            if !isActive {
-              Button("使用") { activateStyle(style) }
-            }
-          }
-        }
+      styleAccessibilityActions(card, style: style, isActive: isActive, isSelecting: isSelecting)
         .disabled(isSelecting && !style.canRemove)
     }
     .peelUpDeparture(departing)
+  }
+
+  @ViewBuilder
+  private func styleAccessibilityActions<V: View>(
+    _ view: V, style: InstalledStyle, isActive: Bool, isSelecting: Bool
+  ) -> some View {
+    if isSelecting {
+      view
+    } else if isActive {
+      view.accessibilityAction(named: "更多操作") {
+        presentCenteredLift(for: style, isActive: isActive)
+      }
+    } else {
+      view
+        .accessibilityAction(named: "更多操作") {
+          presentCenteredLift(for: style, isActive: isActive)
+        }
+        .accessibilityAction(named: "使用") { activateStyle(style) }
+    }
   }
 
   private func compactStyleCard(style: InstalledStyle, isActive: Bool, isSelecting: Bool = false) -> some View {

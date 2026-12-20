@@ -136,7 +136,7 @@ struct VoiceSettingsScreen: View {
               Text(senseVoiceSubtitle(for: status))
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(AppDesign.inkSecondary)
-                .lineLimit(2, reservesSpace: true)
+                .openLessReservedLineLimit(2, font: .caption.monospacedDigit())
             }
 
             Spacer(minLength: 8)
@@ -442,7 +442,7 @@ struct VoiceSettingsScreen: View {
             Text(availabilityDescription)
               .font(.caption)
               .foregroundStyle(availabilityColor)
-              .lineLimit(2, reservesSpace: true)
+              .openLessReservedLineLimit(2)
           }
 
           Spacer(minLength: 8)

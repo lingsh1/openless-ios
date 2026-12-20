@@ -410,6 +410,7 @@ struct KeyboardTrialView: View {
   @State private var focusTask: Task<Void, Never>?
   @FocusState private var fieldFocused: Bool
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @ScaledMetric(relativeTo: .body) private var trialEditorHeight: CGFloat = 120
 
   init(voice: VoiceSessionUseCase, preferences: AppInterfacePreferences) {
     self.voice = voice
@@ -417,14 +418,35 @@ struct KeyboardTrialView: View {
     self.preferences = preferences
   }
 
+  @ViewBuilder
+  private var trialInput: some View {
+    if #available(iOS 16.0, *) {
+      TextField("在这里输入一些文字…", text: $trialText, axis: .vertical)
+        .lineLimit(5...10)
+    } else {
+      TextEditor(text: $trialText)
+        .frame(height: trialEditorHeight)
+        .accessibilityLabel("在这里输入一些文字…")
+        .overlay(alignment: .topLeading) {
+          if trialText.isEmpty {
+            Text("在这里输入一些文字…")
+              .foregroundStyle(AppDesign.inkTertiary)
+              .padding(.horizontal, 5)
+              .padding(.vertical, 8)
+              .allowsHitTesting(false)
+              .accessibilityHidden(true)
+          }
+        }
+    }
+  }
+
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: AppDesign.Space.section) {
         RigidCardContainer {
-          TextField("在这里输入一些文字…", text: $trialText, axis: .vertical)
+          trialInput
             .font(.body)
             .foregroundStyle(AppDesign.ink)
-            .lineLimit(5...10)
             .focused($fieldFocused)
             .padding(16)
         }

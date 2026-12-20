@@ -525,8 +525,8 @@ struct VocabularyScreen: View {
             HStack(spacing: 6) {
               Text(entry.phrase)
                 .font(.body.weight(.medium))
-                .foregroundStyle(entry.enabled ? AppDesign.ink : AppDesign.inkTertiary)
                 .strikethrough(!entry.enabled)
+                .foregroundStyle(entry.enabled ? AppDesign.ink : AppDesign.inkTertiary)
 
               if entry.classifiedSource == .learned {
                 Text("自动添加")

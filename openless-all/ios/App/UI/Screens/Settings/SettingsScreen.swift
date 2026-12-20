@@ -159,8 +159,8 @@ struct SettingsScreen: View {
       // Only hide the inline centered "设置" title when scrolled into the top bar's search path.
       // Observing `searchFilter.hideInlineTitle` instead of `search.isOpen` guarantees ZERO
       // `SettingsScreen.body` re-evaluation when opening search at the top of Settings.
-      if searchFilter.hideInlineTitle {
-        ToolbarItem(placement: .principal) {
+      ToolbarItem(placement: .principal) {
+        if searchFilter.hideInlineTitle {
           Color.clear.frame(width: 1, height: 1)
         }
       }

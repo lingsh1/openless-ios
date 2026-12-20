@@ -116,6 +116,23 @@ extension View {
   }
 
   @ViewBuilder
+  func openLessReservedLineLimit(_ lines: Int, font: Font = .caption) -> some View {
+    if #available(iOS 16.0, *) {
+      lineLimit(lines, reservesSpace: true)
+    } else {
+      ZStack(alignment: .topLeading) {
+        Text(String(repeating: "\n", count: max(0, lines - 1)) + " ")
+          .font(font)
+          .lineLimit(lines)
+          .fixedSize(horizontal: false, vertical: true)
+          .hidden()
+          .accessibilityHidden(true)
+        self.lineLimit(lines)
+      }
+    }
+  }
+
+  @ViewBuilder
   func openLessNumericContentTransition(reduceMotion: Bool = false) -> some View {
     if #available(iOS 17.0, *) {
       contentTransition(reduceMotion ? .identity : .numericText())
