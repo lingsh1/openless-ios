@@ -528,6 +528,13 @@ final class VoiceSessionUseCase: ObservableObject {
     audio.activatePiP()
     publishLiveness()
   }
+  /// Explicit user retry clears a stale/recovering PiP controller before requesting a fresh start.
+  func retryPiPKeepAlive() {
+    guard audio.isPiPSupported else { return }
+    audio.deactivatePiP()
+    audio.activatePiP()
+    publishLiveness()
+  }
 
   func deactivatePiPKeepAlive() {
     audio.deactivatePiP()

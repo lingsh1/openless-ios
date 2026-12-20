@@ -510,7 +510,7 @@ jobs:
           path: ${{ steps.apk.outputs.apk_dir }}/*
 
   ios:
-    name: Build iOS Unsigned IPA
+    name: Build iOS unsigned and TrollStore IPAs
     needs: [plan]
     if: needs.plan.outputs.build_ios == 'true'
     runs-on: xcode-27
@@ -540,15 +540,22 @@ jobs:
           profile: release
           workspaces: openless-all/ios/CoreHost -> ../.build/core-ios15
 
-      - name: Build, validate & package unsigned iOS IPA
-        id: ios_pkg
+      - name: Build unsigned and TrollStore-signed iOS IPAs
         run: |
           set -euo pipefail
+          ipa_out="$RUNNER_TEMP/ios-ipa-out"
           node scripts/cicd/cli.mjs ios \
             --target device \
             --mode release \
             --signing unsigned \
-            --output-dir "$RUNNER_TEMP/ios-ipa-out"
+            --output-dir "$ipa_out"
+          mv "$ipa_out/SHA256SUMS" "$ipa_out/SHA256SUMS.txt"
+          brew install ldid
+          unsigned_ipa="$(find "$ipa_out" -maxdepth 1 -type f -name '*-unsigned.ipa' -print -quit)"
+          test -n "$unsigned_ipa"
+          trollstore_ipa="${unsigned_ipa%-unsigned.ipa}-trollstore.ipa"
+          python3 openless-all/ios/scripts/trollstore-ipa.py "$unsigned_ipa" "$trollstore_ipa"
+          (cd "$ipa_out" && shasum -a 256 "$(basename "$trollstore_ipa")" >> SHA256SUMS.txt && shasum -a 256 -c SHA256SUMS.txt)
 
       - name: Upload iOS unsigned IPA
         uses: actions/upload-artifact@v6
@@ -556,7 +563,15 @@ jobs:
           name: openless-ios-arm64
           retention-days: 14
           if-no-files-found: error
-          path: ${{ runner.temp }}/ios-ipa-out/*
+          path: ${{ runner.temp }}/ios-ipa-out/*-unsigned.ipa
+
+      - name: Upload TrollStore-signed iOS IPA
+        uses: actions/upload-artifact@v6
+        with:
+          name: openless-ios-arm64-trollstore
+          retention-days: 14
+          if-no-files-found: error
+          path: ${{ runner.temp }}/ios-ipa-out/*-trollstore.ipa
 
   harmony:
     name: Build HarmonyOS HAP

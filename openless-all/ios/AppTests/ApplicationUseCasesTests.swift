@@ -358,6 +358,9 @@ nonisolated final class ApplicationUseCasesTests: XCTestCase {
     XCTAssertFalse(audio.isPiPActive)
     useCase.updatePreferences { $0.pipAutoKeepAlive = true }
     XCTAssertTrue(audio.isPiPActive)
+    audio.isPiPActive = false
+    useCase.retryPiPKeepAlive()
+    XCTAssertTrue(audio.isPiPActive, "Manual retry must re-arm PiP after a failed start")
 
     // 1. Live PiP dictation flow
     let sessionID = UUID()

@@ -590,7 +590,7 @@ struct VoiceSettingsScreen: View {
           Spacer()
           if voice.isPiPSupported {
             WidthHoldingActionButton(
-              title: voice.isPiPActive ? "停止" : "启用",
+              title: voice.isPiPActive ? "停止" : (voice.pipStatusTitle == "等待恢复" ? "重试" : "启用"),
               isBusy: false,
               style: .prominent(tint: voice.isPiPActive ? AppDesign.danger : AppDesign.accent),
               height: 32,
@@ -599,7 +599,7 @@ struct VoiceSettingsScreen: View {
               if voice.isPiPActive {
                 voice.deactivatePiPKeepAlive()
               } else {
-                voice.activatePiPKeepAlive()
+                voice.retryPiPKeepAlive()
               }
             }
           }
