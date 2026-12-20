@@ -30,9 +30,9 @@ struct PiPInlineSource: UIViewRepresentable {
   func updateUIView(_ uiView: PiPSourceView, context: Context) {}
 }
 
-/// Transparent 300×0.1 VideoCall Picture-in-Picture keep-alive controller adapted from
+/// Compact VideoCall Picture-in-Picture keep-alive controller adapted from
 /// Yoroin/GlobalRefresh-PiP:
-/// - Native `AVPictureInPictureVideoCallViewController` with transparent 300×0.1 content and 1×1 pulse view.
+/// - Native `AVPictureInPictureVideoCallViewController` with a valid opaque 300×1 content surface.
 /// - Bounded readiness polling for `sourceView.window != nil && !sourceView.bounds.isEmpty && isPictureInPicturePossible`.
 /// - Post-start controls hiding (`_proxyControlsStyle = 5`) and coexistence (`contentType = 6`)
 ///   installed strictly after `didStartPictureInPicture`.
@@ -91,6 +91,7 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
   private var pipController: AVPictureInPictureController?
   private var videoCallController: AVPictureInPictureVideoCallViewController?
   private var pulseView: UIView?
+  private var contentSurfaceView: UIView?
   private var pulseToggle = false
   private let coexistence = PiPCoexistenceAdapter()
   private let usePrivateHooks: Bool
@@ -355,16 +356,30 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
     }
 
     let videoCall = AVPictureInPictureVideoCallViewController()
-    videoCall.preferredContentSize = CGSize(width: 300, height: 0.1)
-    videoCall.view.backgroundColor = .clear
-    videoCall.view.isOpaque = false
-    videoCall.view.layer.backgroundColor = UIColor.clear.cgColor
-    videoCall.view.layer.isOpaque = false
+    videoCall.preferredContentSize = CGSize(width: 300, height: 1)
+    videoCall.view.backgroundColor = .black
+    videoCall.view.isOpaque = true
+    videoCall.view.layer.backgroundColor = UIColor.black.cgColor
+    videoCall.view.layer.isOpaque = true
     videoCall.view.clipsToBounds = true
 
+    let contentSurface = UIView(frame: .zero)
+    contentSurface.backgroundColor = .black
+    contentSurface.isOpaque = true
+    contentSurface.isUserInteractionEnabled = false
+    contentSurface.accessibilityElementsHidden = true
+    contentSurface.translatesAutoresizingMaskIntoConstraints = false
+    videoCall.view.addSubview(contentSurface)
+    NSLayoutConstraint.activate([
+      contentSurface.leadingAnchor.constraint(equalTo: videoCall.view.leadingAnchor),
+      contentSurface.trailingAnchor.constraint(equalTo: videoCall.view.trailingAnchor),
+      contentSurface.topAnchor.constraint(equalTo: videoCall.view.topAnchor),
+      contentSurface.bottomAnchor.constraint(equalTo: videoCall.view.bottomAnchor),
+    ])
+
     let pulse = UIView(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
-    pulse.backgroundColor = UIColor(white: 1, alpha: 0.001)
-    pulse.isOpaque = false
+    pulse.backgroundColor = .black
+    pulse.isOpaque = true
     pulse.isUserInteractionEnabled = false
     pulse.accessibilityElementsHidden = true
     videoCall.view.addSubview(pulse)
@@ -389,6 +404,7 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
 
     videoCallController = videoCall
     pulseView = pulse
+    contentSurfaceView = contentSurface
     pipController = candidate
 
     observations = [
@@ -597,6 +613,7 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
     pipController = nil
     videoCallController = nil
     pulseView = nil
+    contentSurfaceView = nil
     old?.delegate = nil
     old?.canStartPictureInPictureAutomaticallyFromInline = false
     if stop {
@@ -719,8 +736,18 @@ extension PiPKeepAliveController: AVPictureInPictureControllerDelegate {
     failedToStartPictureInPictureWithError error: Error
   ) {
     let identity = ObjectIdentifier(pictureInPictureController)
-    let message = error.localizedDescription
-    VoiceDiagnostics.record("pip_delegate_failed", fields: ["error": message])
+    let nsError = error as NSError
+    let message = nsError.localizedDescription
+    VoiceDiagnostics.record(
+      "pip_delegate_failed",
+      fields: [
+        "domain": nsError.domain,
+        "code": String(nsError.code),
+        "error": message,
+        "reason": nsError.localizedFailureReason ?? "none",
+        "recovery": nsError.localizedRecoverySuggestion ?? "none",
+      ]
+    )
     Task { @MainActor [weak self] in
       self?.stopped(identity, error: message)
     }
