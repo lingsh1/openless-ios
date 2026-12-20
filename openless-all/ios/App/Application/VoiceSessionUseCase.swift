@@ -769,6 +769,7 @@ final class VoiceSessionUseCase: ObservableObject {
     guard activeSessionID == sessionID, cancellingSessionID != sessionID else { return }
     let startCore = coreStartTask
     await stopOrCancelCaptureIfRunning(cancel: false)
+    let sessionString = sessionID.uuidString.lowercased()
 
     do {
       try await startCore?.value
