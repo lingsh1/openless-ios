@@ -685,7 +685,9 @@ final class ApplicationServices {
         while self.pipController.isRecovering && !self.pipController.isReady && DispatchTime.now().uptimeNanoseconds < deadline {
           do { try await Task.sleep(nanoseconds: 15_000_000) } catch { return }
         }
-        guard self.voice.activeSessionID == command.sessionID, self.voice.phase == .recording else { return }
+        guard self.voice.activeSessionID == command.sessionID,
+              self.voice.phase == .recording,
+              self.pipController.isReady else { return }
       } else {
         self.voice.activatePiPKeepAlive()
       }

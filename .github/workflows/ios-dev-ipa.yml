@@ -113,11 +113,19 @@ jobs:
       - name: Test SenseVoice model installation
         working-directory: openless-all/ios
         run: swift test --package-path Packages/LocalSpeech
-      - name: Upload unsigned and TrollStore iOS IPAs
+      - name: Upload unsigned iOS IPA
         uses: actions/upload-artifact@v6
         with:
-          name: openless-ios-dev-ipa-${{ github.sha }}
-          path: ${{ runner.temp }}/openless-ios-ipa/
+          name: openless-ios-dev-ipa-unsigned-${{ github.sha }}
+          path: ${{ runner.temp }}/openless-ios-ipa/*-unsigned.ipa
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload TrollStore iOS IPA
+        uses: actions/upload-artifact@v6
+        with:
+          name: openless-ios-dev-ipa-trollstore-${{ github.sha }}
+          path: ${{ runner.temp }}/openless-ios-ipa/*-trollstore.ipa
           compression-level: 0
           if-no-files-found: error
           retention-days: 14
