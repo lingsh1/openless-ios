@@ -266,6 +266,7 @@ final class HostAudioRuntimeAdapter: AudioRuntimePort {
   var pipStatusTitle: String { pip.statusTitle }
 
   func activatePiP() {
+    VoiceDiagnostics.record("audio_adapter_activate_pip", fields: ["supported": String(pip.isSupported), "activeBefore": String(pip.isReady)])
     audio.setStandbyKeepAliveArmed(true)
     pip.activate(defaultHidden: true)
     pip.startIfPossible()
@@ -653,6 +654,7 @@ final class ApplicationServices {
   /// and schedules safe public-scheme return back to the originating host app.
   @discardableResult
   func handleVoiceDeepLink(_ url: URL) -> Bool {
+    VoiceDiagnostics.record("voice_deeplink_received", fields: ["host": url.host ?? "none", "path": url.path])
     guard !isClosed,
           let deepLink = VoiceStartDeepLink.parse(url),
           let command = try? mailbox?.consumeColdLaunchCommand(sessionID: deepLink.sessionID)
@@ -666,9 +668,9 @@ final class ApplicationServices {
     }
 
     let hostBundleID = command.intent.inputTarget.hostBundleHint
+    VoiceDiagnostics.record("voice_deeplink_command", fields: ["action": command.action.rawValue, "session": command.sessionID.uuidString])
     voice.activatePiPKeepAlive()
     prepareVoicePipelineInBackground()
-    let started = DispatchTime.now().uptimeNanoseconds
     let processing = Task { @MainActor [weak self] in
       guard let self, !self.isClosed else { return }
       await self.voice.handleIPCCommand(command)
@@ -679,20 +681,35 @@ final class ApplicationServices {
       guard let self, !Task.isCancelled, !self.isClosed,
             let returnURL = KnownHostAppSchemes.returnURL(forHostBundleID: hostBundleID) else { return }
       if command.action == .startPiP {
-        guard DispatchTime.now().uptimeNanoseconds - started < 4_200_000_000 else { return }
-        // Give an in-flight PiP transition a bounded head start before leaving the foreground.
-        let deadline = min(started + 4_200_000_000, DispatchTime.now().uptimeNanoseconds + 350_000_000)
-        while self.pipController.isRecovering && !self.pipController.isReady && DispatchTime.now().uptimeNanoseconds < deadline {
+        // PiPKeepAliveController's foreground startup timeout is 12 seconds. Keep the
+        // host handoff pending for that same window instead of abandoning it after 4.2s.
+        let deadline = DispatchTime.now().uptimeNanoseconds + 13_000_000_000
+        while self.pipController.isRecovering && !self.pipController.isReady
+          && DispatchTime.now().uptimeNanoseconds < deadline
+        {
           do { try await Task.sleep(nanoseconds: 15_000_000) } catch { return }
         }
-        guard self.voice.activeSessionID == command.sessionID,
-              self.voice.phase == .recording,
-              self.pipController.isReady else { return }
+        if self.voice.activeSessionID != command.sessionID
+          || self.voice.phase != .recording
+          || !self.pipController.isReady
+        {
+          VoiceDiagnostics.record(
+            "voice_return_skipped",
+            fields: [
+              "session": command.sessionID.uuidString,
+              "activeSession": self.voice.activeSessionID?.uuidString ?? "none",
+              "phase": self.voice.phase.kindRawValue,
+              "pipReady": String(self.pipController.isReady),
+            ]
+          )
+          return
+        }
       } else {
         self.voice.activatePiPKeepAlive()
       }
       guard UIApplication.shared.applicationState == .active else { return }
       self.voice.publishLiveness()
+      VoiceDiagnostics.record("voice_return_open", fields: ["session": command.sessionID.uuidString])
       await UIApplication.shared.open(returnURL)
     }
     return true

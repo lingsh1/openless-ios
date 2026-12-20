@@ -450,6 +450,7 @@ final class KeyboardVoiceCoordinator: ObservableObject {
     elapsedSeconds = 0
     statusBanner = nil
     phase = .preparing
+    VoiceDiagnostics.record("keyboard_voice_start", fields: ["session": intent.sessionID.uuidString, "strategy": captureStrategy.rawValue, "mode": resolvedMode.rawValue])
 
     let strategy = captureStrategy
     var hostState: HostLivenessState = strategy == .webViewOnly ? .inactive(nil) : await probeHost(forCapture: true)
@@ -458,15 +459,18 @@ final class KeyboardVoiceCoordinator: ObservableObject {
     }
     guard isPreparing(intent) else { return }
     let hostHot = hostState.isReadyForInstantCapture
+    VoiceDiagnostics.record("keyboard_host_probe", fields: ["session": intent.sessionID.uuidString, "hostHot": String(hostHot), "strategy": strategy.rawValue])
 
     // Route 1: Hot Host App (PiP / Foreground active) -> Zero WebKit overhead!
     if hostHot && (strategy == .automatic || strategy == .pipHostOnly) {
+      VoiceDiagnostics.record("keyboard_route_hot_host", fields: ["session": intent.sessionID.uuidString])
       startViaHotHost(intent: intent, mailbox: mailbox)
       return
     }
 
     // Route 2: Zero-jump on-demand WebView capture when host is not hot (or webViewOnly)
     if (strategy == .automatic || strategy == .webViewOnly), let capturePort {
+      VoiceDiagnostics.record("keyboard_route_webview_attempt", fields: ["session": intent.sessionID.uuidString])
       let available = await capturePort.isAvailable
       guard isPreparing(intent) else { return }
       if available {
@@ -490,6 +494,7 @@ final class KeyboardVoiceCoordinator: ObservableObject {
     }
 
     // Route 3: Instant cold Host App handoff (zero 1.35s blind wait!)
+    VoiceDiagnostics.record("keyboard_route_cold_host", fields: ["session": intent.sessionID.uuidString])
     await startViaColdHostLaunch(intent: intent, mailbox: mailbox)
   }
 
@@ -661,6 +666,7 @@ final class KeyboardVoiceCoordinator: ObservableObject {
     }
 
     phase = .inserting
+    VoiceDiagnostics.record("keyboard_insertion_claimed", fields: ["session": request.sessionID.uuidString, "length": String(request.text.count)])
     let hadSelection = !(contextProvider.currentSelectedText()?.isEmpty ?? true)
     contextProvider.insertVoiceText(request.text)
     try? mailbox.acknowledgeInsertion(request.id)
@@ -1108,13 +1114,16 @@ final class KeyboardVoiceCoordinator: ObservableObject {
   private func startViaColdHostLaunch(intent: KeyboardVoiceIntent, mailbox: Mailbox) async {
     guard isPreparing(intent) else { return }
     activeChannel = .coldHostLaunch
+    VoiceDiagnostics.record("keyboard_cold_launch_prepare", fields: ["session": intent.sessionID.uuidString])
     let command = VoiceIPCCommand(action: .startPiP, intent: intent)
     do {
       try mailbox.reserveColdLaunchCommand(command)
     } catch {
+      VoiceDiagnostics.record("keyboard_cold_launch_reserve_failed", fields: ["session": intent.sessionID.uuidString, "error": error.localizedDescription])
       failVoice("无法通知主应用开始录音")
       return
     }
+
 
     let deepLink = VoiceStartDeepLink(
       sessionID: intent.sessionID,
@@ -1135,7 +1144,9 @@ final class KeyboardVoiceCoordinator: ObservableObject {
     mailbox.close(checkpoint: false)
 
     let opened = await urlOpener.openVoiceURL(url)
+    VoiceDiagnostics.record("keyboard_cold_launch_open", fields: ["session": intent.sessionID.uuidString, "opened": String(opened)])
     if !opened, activeIntent?.sessionID == intent.sessionID, phase == .preparing {
+      VoiceDiagnostics.record("keyboard_cold_launch_failed", fields: ["session": intent.sessionID.uuidString])
       clearAbandonedCommandIfMatching(intent.sessionID)
       failVoice("无法唤起 OpenLess 主应用")
       return

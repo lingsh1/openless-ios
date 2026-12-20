@@ -1,3 +1,4 @@
+import UIKit
 import OpenLessShared
 import SwiftUI
 
@@ -35,11 +36,13 @@ struct VoiceSettingsScreen: View {
 
         // 3. Automatic Complementary Capture (WebView + PiP)
         complementaryCaptureSection
-
         // 4. PiP Hidden Keep-Alive Controls
         pipKeepAliveSection
 
-        // 5. Audio Enhancement / Noise Reduction Link
+        // 5. Voice/PiP diagnostics export
+        diagnosticsSection
+
+        // 6. Audio Enhancement / Noise Reduction Link
         enhancementSection
       }
       .padding(AppDesign.Space.page)
@@ -596,6 +599,14 @@ struct VoiceSettingsScreen: View {
               height: 32,
               font: .subheadline.weight(.semibold)
             ) {
+              VoiceDiagnostics.record(
+                "settings_pip_action",
+                fields: [
+                  "activeBefore": String(voice.isPiPActive),
+                  "supported": String(voice.isPiPSupported),
+                  "status": voice.pipStatusTitle,
+                ]
+              )
               if voice.isPiPActive {
                 voice.deactivatePiPKeepAlive()
               } else {
@@ -622,6 +633,38 @@ struct VoiceSettingsScreen: View {
         .foregroundStyle(AppDesign.ink)
         .padding(.horizontal, 16)
         .frame(minHeight: 52)
+      }
+    }
+  }
+
+  // MARK: - Voice/PiP Diagnostics
+
+  private var diagnosticsSection: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      FlatSectionHeader(title: "诊断")
+      FlatGroupContainer {
+        VStack(alignment: .leading, spacing: 10) {
+          Text("记录画中画启动、键盘路由、录音和结果回写的状态，不记录语音内容。完成一次失败操作后复制日志发送。")
+            .font(.caption)
+            .foregroundStyle(AppDesign.inkSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+
+          HStack(spacing: 10) {
+            Button("复制诊断日志") {
+              let log = VoiceDiagnostics.read()
+              UIPasteboard.general.string = log.isEmpty ? "（暂无诊断日志）" : log
+              dialogAPI.showToast(log.isEmpty ? "暂无诊断日志" : "诊断日志已复制", tone: .success)
+            }
+            .buttonStyle(LiquidGlassPressButtonStyle(showPressOverlay: false))
+
+            Button("清空") {
+              VoiceDiagnostics.clear()
+              dialogAPI.showToast("诊断日志已清空", tone: .success)
+            }
+            .buttonStyle(LiquidGlassPressButtonStyle(showPressOverlay: false))
+          }
+        }
+        .padding(16)
       }
     }
   }

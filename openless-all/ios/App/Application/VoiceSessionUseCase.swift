@@ -524,19 +524,22 @@ final class VoiceSessionUseCase: ObservableObject {
   // MARK: - PiP & Host Liveness Heartbeat (Event-Driven, Zero Idle Timer)
 
   func activatePiPKeepAlive() {
-    guard audio.isPiPSupported else { return }
+    guard audio.isPiPSupported else {
+      VoiceDiagnostics.record("voice_activate_pip_skipped", fields: ["reason": "unsupported"])
+      return
+    }
+    VoiceDiagnostics.record("voice_activate_pip")
     audio.activatePiP()
     publishLiveness()
   }
-  /// Explicit user retry clears a stale/recovering PiP controller before requesting a fresh start.
+  /// Re-requests PiP startup without stopping an already-mounted or recovering controller.
   func retryPiPKeepAlive() {
-    guard audio.isPiPSupported else { return }
-    audio.deactivatePiP()
-    audio.activatePiP()
-    publishLiveness()
+    VoiceDiagnostics.record("voice_retry_pip", fields: ["active": String(audio.isPiPActive), "status": audio.pipStatusTitle])
+    activatePiPKeepAlive()
   }
 
   func deactivatePiPKeepAlive() {
+    VoiceDiagnostics.record("voice_deactivate_pip", fields: ["active": String(audio.isPiPActive)])
     audio.deactivatePiP()
     publishLiveness()
   }
@@ -633,7 +636,11 @@ final class VoiceSessionUseCase: ObservableObject {
   }
 
   func handleIPCCommand(_ command: VoiceIPCCommand) async {
-    guard !command.isExpired(), command.sessionID == command.intent.sessionID else { return }
+    guard !command.isExpired(), command.sessionID == command.intent.sessionID else {
+      VoiceDiagnostics.record("voice_ipc_ignored", fields: ["action": command.action.rawValue, "reason": "expired_or_mismatched"])
+      return
+    }
+    VoiceDiagnostics.record("voice_ipc_command", fields: ["action": command.action.rawValue, "session": command.sessionID.uuidString])
     switch command.action {
     case .startPiP:
       await startSession(intent: command.intent)
@@ -651,14 +658,20 @@ final class VoiceSessionUseCase: ObservableObject {
   // MARK: - Live PiP / In-App Dictation Session
 
   func startSession(intent: KeyboardVoiceIntent) async {
+    VoiceDiagnostics.record(
+      "voice_session_start",
+      fields: ["session": intent.sessionID.uuidString, "mode": intent.mode.rawValue, "phase": phase.kindRawValue]
+    )
     if phase.isBusy {
       // If a previous keyboard session was orphaned (e.g. keyboard Jetsam-killed before sending
       // `.cancel`) and a new recording intent arrives, release the stale microphone immediately
       // instead of dropping the new request and forcing a Main App jump.
       if (phase == .recording || phase == .preparing), activeSessionID != intent.sessionID {
+        VoiceDiagnostics.record("voice_session_cancel_stale", fields: ["oldSession": activeSessionID?.uuidString ?? "none"])
         await cancelSession()
         guard !phase.isBusy else { return }
       } else {
+        VoiceDiagnostics.record("voice_session_rejected_busy", fields: ["activeSession": activeSessionID?.uuidString ?? "none"])
         return
       }
     }
@@ -697,6 +710,7 @@ final class VoiceSessionUseCase: ObservableObject {
       guard self.activeSessionID == intent.sessionID,
             self.cancellingSessionID != intent.sessionID else { throw CancellationError() }
       self.forwardCapturedPCM(sessionLabel: sessionString)
+      VoiceDiagnostics.record("voice_core_ready", fields: ["session": sessionString])
       Self.captureLog.info("Core ready for \(sessionString, privacy: .public) after \(Date().timeIntervalSince(startedAt), privacy: .public)")
     }
     coreStartTask = startCore
@@ -704,6 +718,7 @@ final class VoiceSessionUseCase: ObservableObject {
       try await startHardwareCapture(id: intent.sessionID, packets: continuation)
       guard isPreparing(intent.sessionID) else { return }
       transition(to: .recording)
+      VoiceDiagnostics.record("voice_capture_ready", fields: ["session": sessionString])
       Self.captureLog.info("Capture ready for \(sessionString, privacy: .public) after \(Date().timeIntervalSince(startedAt), privacy: .public)")
       scheduleCaptureWatchdog(id: intent.sessionID, phase: .recording, seconds: SharedContract.maxRecordingSeconds)
       Task { @MainActor [weak self] in
@@ -714,6 +729,7 @@ final class VoiceSessionUseCase: ObservableObject {
       }
     } catch {
       guard activeSessionID == intent.sessionID, phase != .processing else { return }
+      VoiceDiagnostics.record("voice_capture_failed", fields: ["session": sessionString, "error": error.localizedDescription])
       await terminateSession(id: intent.sessionID, error: error.localizedDescription)
     }
   }
@@ -740,6 +756,7 @@ final class VoiceSessionUseCase: ObservableObject {
   private func startFinishingSession() -> Task<Void, Never>? {
     guard phase == .recording, let sessionID = activeSessionID,
           cancellingSessionID != sessionID, let intent = activeIntent else { return nil }
+    VoiceDiagnostics.record("voice_finish_requested", fields: ["session": sessionID.uuidString])
     beginVoiceBackgroundTask()
     transition(to: .processing)
     return Task { @MainActor in
@@ -758,12 +775,13 @@ final class VoiceSessionUseCase: ObservableObject {
       guard activeSessionID == sessionID, cancellingSessionID != sessionID else { return }
       await pcmForwardingTask?.value
       guard activeSessionID == sessionID, cancellingSessionID != sessionID else { return }
-      let sessionString = sessionID.uuidString.lowercased()
       let data = try await core.send(action: "finishDictation", payload: ["session": sessionString])
       guard activeSessionID == sessionID, cancellingSessionID != sessionID else { return }
       let outcome = try Self.decodeOutcome(from: data)
+      VoiceDiagnostics.record("voice_transcript_ready", fields: ["session": sessionString, "rawLength": String(outcome.rawText.count), "finalLength": String(outcome.finalText.count)])
       try await deliverOutcome(outcome, for: intent)
     } catch {
+      VoiceDiagnostics.record("voice_finish_failed", fields: ["session": sessionID.uuidString, "error": error.localizedDescription])
       await terminateSession(id: sessionID, error: error.localizedDescription)
     }
   }
@@ -1104,6 +1122,9 @@ final class VoiceSessionUseCase: ObservableObject {
         target: resolvedTarget
       )
       try mailbox.storeInsertion(insertion)
+      VoiceDiagnostics.record("voice_insertion_stored", fields: ["session": intent.sessionID.uuidString, "length": String(text.count), "targetHost": resolvedTarget.hostBundleHint ?? "none"])
+    } else {
+      VoiceDiagnostics.record("voice_insertion_skipped", fields: ["session": intent.sessionID.uuidString, "reason": "empty_input_target"])
     }
 
     resetToIdle()

@@ -110,6 +110,7 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
   private var didRefreshOnBackground = false
   private var currentPhase: VoicePhase = .idle
   private var generation = UUID()
+  private var lastSourceReadyState: Bool?
 
   override convenience init() {
     #if OPENLESS_APPSTORE
@@ -128,6 +129,22 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
     sourceView.accessibilityElementsHidden = true
     sourceView.onAttach = { [weak self] in
       guard let self, self.isArmed else { return }
+      let attached = self.sourceView.window != nil
+      let hasBounds = !self.sourceView.bounds.isEmpty
+      let ready = attached && hasBounds
+      if self.lastSourceReadyState != ready {
+        self.lastSourceReadyState = ready
+        VoiceDiagnostics.record(
+          "pip_source_attach",
+          fields: [
+            "attached": String(attached),
+            "bounds": String(hasBounds),
+            "width": String(format: "%.1f", self.sourceView.bounds.width),
+            "height": String(format: "%.1f", self.sourceView.bounds.height),
+            "mount": String(self.shouldMountSource),
+          ]
+        )
+      }
       let created = self.pipController == nil
       self.makeControllerIfNeeded()
       if self.manualStartRequested && !self.starting && !self.isActive {
@@ -150,6 +167,16 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
 
   /// Arms transparent VideoCall PiP keep-alive and requests mounting of `PiPInlineSource`.
   func activate(defaultHidden: Bool = true) {
+    VoiceDiagnostics.record(
+      "pip_activate",
+      fields: [
+        "armedBefore": String(isArmed),
+        "active": String(isActive),
+        "possible": String(isPossible),
+        "supported": String(isSupported),
+        "foreground": String(inForeground),
+      ]
+    )
     self.defaultHidden = defaultHidden
     if isArmed {
       updateMountState()
@@ -171,10 +198,43 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
 
   /// Explicitly starts PiP as soon as `sourceView` is mounted in a window and `isPictureInPicturePossible` is true.
   func startIfPossible() {
+    VoiceDiagnostics.record(
+      "pip_start_attempt",
+      fields: [
+        "armed": String(isArmed),
+        "supported": String(isSupported),
+        "active": String(isActive),
+        "starting": String(starting),
+        "manualRequested": String(manualStartRequested),
+        "protectedData": String(UIApplication.shared.isProtectedDataAvailable),
+        "attached": String(sourceView.window != nil),
+        "possible": String(isPossible),
+      ]
+    )
     guard isArmed, isSupported, !isActive, !protectedDataUnavailable,
-      UIApplication.shared.isProtectedDataAvailable else { return }
-    guard !starting, !manualStartRequested, recoveryTask == nil else { return }
-    guard makeControllerIfNeeded() else { return }
+      UIApplication.shared.isProtectedDataAvailable else {
+      VoiceDiagnostics.record("pip_start_skipped", fields: ["reason": "state_guard"])
+      return
+    }
+    guard !starting else {
+      VoiceDiagnostics.record("pip_start_skipped", fields: ["reason": "already_starting"])
+      return
+    }
+    if manualStartRequested {
+      VoiceDiagnostics.record("pip_start_requeued", fields: ["reason": "manual_request_exists"])
+      requestPiPStartWhenReady(attempt: 0)
+      return
+    }
+    if recoveryTask != nil {
+      recoveryTask?.cancel()
+      recoveryTask = nil
+      recoveryAttemptsRemaining = 2
+      needsReestablish = false
+    }
+    guard makeControllerIfNeeded() else {
+      VoiceDiagnostics.record("pip_start_skipped", fields: ["reason": "controller_unavailable", "error": lastError ?? "none"])
+      return
+    }
 
     lastError = nil
     manualStartRequested = true
@@ -182,6 +242,7 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
     updateMountState()
     scheduleStartTimeout(seconds: inForeground ? 12 : 6)
     requestPiPStartWhenReady(attempt: 0)
+    VoiceDiagnostics.record("pip_start_queued", fields: ["summary": diagnosticSummary])
     onStateChanged?()
   }
 
@@ -371,9 +432,23 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
         !self.protectedDataUnavailable, let controller = self.pipController else { return }
 
       let sourceReady = self.sourceView.window != nil && !self.sourceView.bounds.isEmpty
+      if attempt == 0 || (sourceReady && controller.isPictureInPicturePossible) || attempt == 12 {
+        VoiceDiagnostics.record(
+          "pip_start_wait",
+          fields: [
+            "attempt": String(attempt),
+            "sourceReady": String(sourceReady),
+            "possible": String(controller.isPictureInPicturePossible),
+            "attached": String(self.sourceView.window != nil),
+            "width": String(format: "%.1f", self.sourceView.bounds.width),
+            "height": String(format: "%.1f", self.sourceView.bounds.height),
+          ]
+        )
+      }
       if sourceReady && controller.isPictureInPicturePossible {
         self.manualStartRequested = false
         self.starting = true
+        VoiceDiagnostics.record("pip_start_called", fields: ["summary": self.diagnosticSummary])
         controller.startPictureInPicture()
         self.onStateChanged?()
         return
@@ -381,7 +456,6 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
       if attempt < 12 {
         self.requestPiPStartWhenReady(attempt: attempt + 1)
       }
-    }
   }
 
   private func scheduleStartTimeout(seconds: Int = 6) {
@@ -395,6 +469,7 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
       if self.isActive {
         self.started()
       } else {
+        VoiceDiagnostics.record("pip_start_timeout", fields: ["summary": self.diagnosticSummary])
         self.lastError = "picture_in_picture_start_timeout"
         self.needsReestablish = true
         if self.starting {
@@ -415,6 +490,15 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
 
   private func playbackChanged(_ identity: ObjectIdentifier) {
     guard matchesController(identity) else { return }
+    VoiceDiagnostics.record(
+      "pip_state_changed",
+      fields: [
+        "active": String(isActive),
+        "possible": String(isPossible),
+        "suspended": String(isSuspended),
+        "ready": String(isReady),
+      ]
+    )
     if isReady {
       installPostStartEnhancements()
     } else if isSuspended && inForeground {
@@ -533,6 +617,7 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
     installPostStartEnhancements()
     refreshBackgroundContentIfNeeded()
     updateMountState()
+    VoiceDiagnostics.record("pip_started", fields: ["summary": diagnosticSummary])
     NSLog("OPENLESS_PIP_STARTED %@", diagnosticSummary)
     onStateChanged?()
   }
@@ -591,6 +676,10 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
 
   private func stopped(_ identity: ObjectIdentifier, error: String? = nil) {
     guard matchesController(identity) else { return }
+    VoiceDiagnostics.record(
+      "pip_stopped",
+      fields: ["error": error ?? "none", "summary": diagnosticSummary]
+    )
     if isArmed && !explicitStop {
       needsReestablish = true
       if !UIApplication.shared.isProtectedDataAvailable {
@@ -630,6 +719,7 @@ extension PiPKeepAliveController: AVPictureInPictureControllerDelegate {
   ) {
     let identity = ObjectIdentifier(pictureInPictureController)
     let message = error.localizedDescription
+    VoiceDiagnostics.record("pip_delegate_failed", fields: ["error": message])
     Task { @MainActor [weak self] in
       self?.stopped(identity, error: message)
     }
