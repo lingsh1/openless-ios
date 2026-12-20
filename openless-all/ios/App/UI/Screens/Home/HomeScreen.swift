@@ -44,7 +44,7 @@ struct HomeScreen: View {
     .navigationBarTitleDisplayMode(.large)
         .openLessNavigationBarBackgroundAutomatic()
     .toolbar {
-      ToolbarItem(placement: .topBarLeading) {
+      ToolbarItem(placement: .navigationBarLeading) {
         OpenLessBrandMark(size: 26)
           .accessibilityHidden(true)
       }

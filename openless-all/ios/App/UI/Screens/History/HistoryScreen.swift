@@ -162,7 +162,7 @@ struct HistoryScreen: View {
     .navigationTitle("历史")
     .navigationBarTitleDisplayMode(.large)
     .toolbar {
-      ToolbarItem(placement: .topBarTrailing) {
+      ToolbarItem(placement: .navigationBarTrailing) {
         if selectionMode {
           Button("完成") {
             exitSelectionMode()
@@ -792,7 +792,7 @@ struct HistoryDetailView: View {
     .navigationTitle("记录详情")
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
-      ToolbarItem(placement: .topBarTrailing) {
+      ToolbarItem(placement: .navigationBarTrailing) {
         Button(role: .destructive) {
           dialogAPI.confirm(
             title: "删除这条记录及其录音？",

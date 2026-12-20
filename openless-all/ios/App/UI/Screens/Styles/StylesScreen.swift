@@ -98,7 +98,7 @@ struct StylesScreen: View {
     .navigationBarTitleDisplayMode(.large)
       .openLessNavigationBarBackgroundAutomatic()
     .toolbar {
-      ToolbarItemGroup(placement: .topBarTrailing) {
+      ToolbarItemGroup(placement: .navigationBarTrailing) {
         if router.stylesSelectionMode {
           Button("完成") {
             AppHaptics.selection()

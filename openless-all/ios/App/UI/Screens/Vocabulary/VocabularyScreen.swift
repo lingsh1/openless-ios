@@ -213,7 +213,7 @@ struct VocabularyScreen: View {
     .navigationBarTitleDisplayMode(.large)
       .openLessNavigationBarBackgroundAutomatic()
     .toolbar {
-      ToolbarItem(placement: .topBarTrailing) {
+      ToolbarItem(placement: .navigationBarTrailing) {
         if router.vocabSelectionMode {
           Button("完成") {
             AppHaptics.selection()

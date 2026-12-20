@@ -775,7 +775,7 @@ struct RootShellView: View {
   @ViewBuilder
   private func tabNavigationStack<Root: View>(
     for tab: PrimaryTab,
-    @ViewBuilder root: () -> Root
+    @ViewBuilder root: @escaping () -> Root
   ) -> some View {
     OpenLessNavigationStackWithPath(path: router.pathBinding(for: tab)) {
       root()

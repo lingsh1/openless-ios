@@ -168,7 +168,7 @@ struct TranslationScreen: View {
     .navigationTitle("翻译目标")
     .navigationBarTitleDisplayMode(.large)
     .toolbar {
-      ToolbarItem(placement: .topBarTrailing) {
+      ToolbarItem(placement: .navigationBarTrailing) {
         Button {
           addButtonPulse += 1
           AppHaptics.selection()
