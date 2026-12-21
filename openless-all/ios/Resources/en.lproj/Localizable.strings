@@ -2459,3 +2459,10 @@
 "上一段语音仍在处理，请重试。" = "Still processing the previous recording. Try again.";
 "录音已达到时长上限。" = "Recording reached the time limit.";
 "松手取消" = "Release to cancel";
+"诊断" = "Diagnostics";
+"记录画中画启动、键盘路由、录音和结果回写的状态，不记录语音内容。完成一次失败操作后复制日志发送。" = "Records Picture in Picture startup, keyboard routing, recording, and result delivery status without recording speech content. Copy the log after a failed attempt and send it.";
+"复制诊断日志" = "Copy diagnostics log";
+"（暂无诊断日志）" = "No diagnostics log yet";
+"暂无诊断日志" = "No diagnostics log yet";
+"诊断日志已复制" = "Diagnostics log copied";
+"诊断日志已清空" = "Diagnostics log cleared";

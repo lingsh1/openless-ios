@@ -15776,6 +15776,48 @@
         "PlatformShared/SpaceVoiceOverlay.swift:244"
       ],
       "translationSource": "Native iOS continuity & performance pass"
+    },
+    "诊断": {
+      "callsites": [
+        "App/UI/Screens/Settings/VoiceSettingsScreen.swift:644"
+      ],
+      "translationSource": "Native iOS PiP voice diagnostics"
+    },
+    "记录画中画启动、键盘路由、录音和结果回写的状态，不记录语音内容。完成一次失败操作后复制日志发送。": {
+      "callsites": [
+        "App/UI/Screens/Settings/VoiceSettingsScreen.swift:647"
+      ],
+      "translationSource": "Native iOS PiP voice diagnostics"
+    },
+    "复制诊断日志": {
+      "callsites": [
+        "App/UI/Screens/Settings/VoiceSettingsScreen.swift:653"
+      ],
+      "translationSource": "Native iOS PiP voice diagnostics"
+    },
+    "（暂无诊断日志）": {
+      "callsites": [
+        "App/UI/Screens/Settings/VoiceSettingsScreen.swift:655"
+      ],
+      "translationSource": "Native iOS PiP voice diagnostics"
+    },
+    "暂无诊断日志": {
+      "callsites": [
+        "App/UI/Screens/Settings/VoiceSettingsScreen.swift:656"
+      ],
+      "translationSource": "Native iOS PiP voice diagnostics"
+    },
+    "诊断日志已复制": {
+      "callsites": [
+        "App/UI/Screens/Settings/VoiceSettingsScreen.swift:656"
+      ],
+      "translationSource": "Native iOS PiP voice diagnostics"
+    },
+    "诊断日志已清空": {
+      "callsites": [
+        "App/UI/Screens/Settings/VoiceSettingsScreen.swift:662"
+      ],
+      "translationSource": "Native iOS PiP voice diagnostics"
     }
   },
   "infoPlistEntries": {

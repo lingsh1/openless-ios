@@ -143,14 +143,20 @@ private struct OpenLessLegacyTabBarHider: UIViewControllerRepresentable {
       applyHiddenState(to: found)
       if !didReport {
         didReport = true
-        VoiceDiagnostics.record(
-          "ios15_tabbar_hidden",
-          fields: [
-            "source": source,
-            "frame": String(format: "%.1fx%.1f", found.bounds.width, found.bounds.height),
-          ]
-        )
+        reportHiddenTabBar(source: source, tabBar: found)
       }
+    }
+
+    private func reportHiddenTabBar(source: String, tabBar: UITabBar) {
+      #if OPENLESS_HOST_APP
+      VoiceDiagnostics.record(
+        "ios15_tabbar_hidden",
+        fields: [
+          "source": source,
+          "frame": String(format: "%.1fx%.1f", tabBar.bounds.width, tabBar.bounds.height),
+        ]
+      )
+      #endif
     }
 
     private func applyHiddenState(to tabBar: UITabBar) {
