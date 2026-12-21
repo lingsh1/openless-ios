@@ -33,7 +33,8 @@ struct PiPInlineSource: UIViewRepresentable {
 
 /// Compact VideoCall Picture-in-Picture keep-alive controller adapted from
 /// Yoroin/GlobalRefresh-PiP:
-/// - Native `AVPictureInPictureVideoCallViewController` with a 300×44 opaque content surface.
+/// - Native `AVPictureInPictureVideoCallViewController` with a clear 300×44 startup surface
+///   that collapses to 300×0.1 after PiP has started.
 /// - Controller created only after `sourceView` is mounted in a window with non-empty bounds.
 /// - Bounded readiness polling for `sourceView.window != nil && !sourceView.bounds.isEmpty && isPictureInPicturePossible`.
 /// - Post-start controls hiding (`_proxyControlsStyle = 5` on iOS 16+) and coexistence (`contentType = 6`)
@@ -89,22 +90,29 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
     #endif
   }
 
+  private var contentSizeDescription: String {
+    guard let size = videoCallController?.preferredContentSize else { return "none" }
+    return String(format: "%.1fx%.1f", size.width, size.height)
+  }
+
   var diagnosticSummary: String {
     "pip(route=videoCall, supported=\(isSupported), armed=\(isArmed), active=\(isActive), "
       + "ready=\(isReady), possible=\(isPossible), suspended=\(isSuspended), hidden=\(defaultHidden), "
       + "attached=\(sourceView.window != nil), mount=\(shouldMountSource), "
       + "hiddenControlsPolicyInstalled=\(hiddenControlsApplied), "
       + "controlsStyle=\(controlsStyleValue.map(String.init) ?? "unavailable"), "
+      + "content=\(contentSizeDescription), "
       + "coexistence=\(coexistenceApplied), confirmed=\(didConfirmStart), "
       + "retryLegacy=\(didRetryLegacyPiPStart), "
       + "\(coexistence.diagnosticReport), error=\(lastError ?? "none"))"
   }
 
   private static let compactPiPSize = CGSize(width: 300, height: 44)
+  private static let hiddenPiPSize = CGSize(width: 300, height: 0.1)
   private var pipController: AVPictureInPictureController?
   private var videoCallController: AVPictureInPictureVideoCallViewController?
   private var pulseView: UIView?
-  private var contentSurfaceView: UIView?
+  private var appliedPiPSize: CGSize?
   private var pulseToggle = false
   private let coexistence = PiPCoexistenceAdapter()
   private let usePrivateHooks: Bool
@@ -419,23 +427,9 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
     videoCall.view.layer.isOpaque = false
     videoCall.view.clipsToBounds = true
 
-    let contentSurface = UIView(frame: CGRect(origin: .zero, size: compactSize))
-    contentSurface.backgroundColor = .black
-    contentSurface.isOpaque = true
-    contentSurface.isUserInteractionEnabled = false
-    contentSurface.accessibilityElementsHidden = true
-    contentSurface.translatesAutoresizingMaskIntoConstraints = false
-    videoCall.view.addSubview(contentSurface)
-    NSLayoutConstraint.activate([
-      contentSurface.leadingAnchor.constraint(equalTo: videoCall.view.leadingAnchor),
-      contentSurface.trailingAnchor.constraint(equalTo: videoCall.view.trailingAnchor),
-      contentSurface.topAnchor.constraint(equalTo: videoCall.view.topAnchor),
-      contentSurface.bottomAnchor.constraint(equalTo: videoCall.view.bottomAnchor),
-    ])
-
     let pulse = UIView(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
-    pulse.backgroundColor = .black
-    pulse.isOpaque = true
+    pulse.backgroundColor = UIColor(white: 1, alpha: 0.001)
+    pulse.isOpaque = false
     pulse.isUserInteractionEnabled = false
     pulse.accessibilityElementsHidden = true
     videoCall.view.addSubview(pulse)
@@ -463,7 +457,6 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
 
     videoCallController = videoCall
     pulseView = pulse
-    contentSurfaceView = contentSurface
     pipController = candidate
 
     observations = [
@@ -471,7 +464,20 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
         let identity = ObjectIdentifier(candidate)
         Task { @MainActor [weak self] in
           guard let self, self.matchesController(identity) else { return }
-          self.prepareForPiPStart()
+          VoiceDiagnostics.record(
+            "pip_possible_changed",
+            fields: [
+              "possible": String(self.isPossible),
+              "active": String(self.isActive),
+              "confirmed": String(self.didConfirmStart),
+              "content": self.contentSizeDescription,
+            ]
+          )
+          // After a confirmed start the floating surface must stay collapsed; a late
+          // possible-state KVO must not touch layout again.
+          if !self.didConfirmStart {
+            self.prepareForPiPStart()
+          }
           if self.manualStartRequested && !self.starting && !self.isActive {
             self.requestPiPStartWhenReady(attempt: 0)
           }
@@ -568,13 +574,30 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
     #endif
   }
 
+  private func applyPiPContentSize(_ size: CGSize) {
+    guard let videoCall = videoCallController else { return }
+    let changed = appliedPiPSize != size
+    appliedPiPSize = size
+    videoCall.preferredContentSize = size
+    videoCall.view.frame = CGRect(origin: .zero, size: size)
+    videoCall.view.layoutIfNeeded()
+    if changed {
+      VoiceDiagnostics.record(
+        "pip_content_size",
+        fields: [
+          "size": String(format: "%.1fx%.1f", size.width, size.height),
+          "confirmed": String(didConfirmStart),
+          "active": String(isActive),
+          "possible": String(isPossible),
+          "bounds": String(format: "%.1fx%.1f", videoCall.view.bounds.width, videoCall.view.bounds.height),
+        ]
+      )
+    }
+  }
+
   /// Flushes the source and VideoCall content layout before AVKit snapshots them for PiP.
   private func prepareForPiPStart() {
-    guard let videoCall = videoCallController else { return }
-    videoCall.preferredContentSize = Self.compactPiPSize
-    videoCall.view.frame = CGRect(origin: .zero, size: Self.compactPiPSize)
-    videoCall.view.layoutIfNeeded()
-    contentSurfaceView?.superview?.layoutIfNeeded()
+    applyPiPContentSize(didConfirmStart ? Self.hiddenPiPSize : Self.compactPiPSize)
     sourceView.setNeedsLayout()
     sourceView.layoutIfNeeded()
     if let superview = sourceView.superview {
@@ -651,6 +674,14 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
       hiddenControlsApplied = true
     }
     coexistenceApplied = true
+    VoiceDiagnostics.record(
+      "pip_coexistence_scheduled",
+      fields: [
+        "systemMajor": String(ProcessInfo.processInfo.operatingSystemVersion.majorVersion),
+        "content": contentSizeDescription,
+        "hiddenControls": String(hiddenControlsApplied),
+      ]
+    )
     coexistence.schedulePostStartCoexistence(
       controller: controller,
       isStillActive: { [weak self] in
@@ -662,6 +693,10 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
           guard let self, self.generation == token, let current = self.pipController,
             ObjectIdentifier(current) == controllerID else { return }
           _ = self.coexistence.maintainControlsHidden(controller: current)
+          VoiceDiagnostics.record(
+            "pip_coexistence_applied",
+            fields: ["summary": self.diagnosticSummary, "content": self.contentSizeDescription]
+          )
           self.onStateChanged?()
         }
       }
@@ -733,7 +768,7 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
     pipController = nil
     videoCallController = nil
     pulseView = nil
-    contentSurfaceView = nil
+    appliedPiPSize = nil
     old?.delegate = nil
     old?.canStartPictureInPictureAutomaticallyFromInline = false
     if stop {
@@ -755,10 +790,19 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
     endStartupBackgroundTask()
     needsReestablish = false
     lastError = nil
+    applyPiPContentSize(Self.hiddenPiPSize)
+    CATransaction.flush()
     installPostStartEnhancements()
     refreshBackgroundContentIfNeeded()
     updateMountState()
-    VoiceDiagnostics.record("pip_started", fields: ["summary": diagnosticSummary])
+    VoiceDiagnostics.record(
+      "pip_started",
+      fields: [
+        "summary": diagnosticSummary,
+        "content": contentSizeDescription,
+        "bounds": String(format: "%.1fx%.1f", videoCallController?.view.bounds.width ?? 0, videoCallController?.view.bounds.height ?? 0),
+      ]
+    )
     NSLog("OPENLESS_PIP_STARTED %@", diagnosticSummary)
     onStateChanged?()
   }

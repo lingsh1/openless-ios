@@ -10,6 +10,16 @@ struct OpenLessApp: App {
 
   init() {
     UIWindow.appearance().backgroundColor = UIColor(named: "LaunchBackground") ?? .systemBackground
+    VoiceDiagnostics.record(
+      "app_launch",
+      fields: [
+        "appVersion": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown",
+        "build": Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "unknown",
+        "system": ProcessInfo.processInfo.operatingSystemVersionString,
+        "systemMajor": String(ProcessInfo.processInfo.operatingSystemVersion.majorVersion),
+        "idiom": UIDevice.current.userInterfaceIdiom == .pad ? "pad" : "phone",
+      ]
+    )
   }
 
   var body: some Scene {

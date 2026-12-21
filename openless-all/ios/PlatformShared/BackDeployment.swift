@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 import UIKit
 
@@ -77,13 +78,121 @@ struct OpenLessNavigationStackWithPath<Data: Hashable, Content: View, Destinatio
   }
 }
 
+#if os(iOS)
+/// iOS 15 has no SwiftUI `.toolbar(.hidden, for: .tabBar)`. Hide the native
+/// UITabBar directly so the custom bottom dock does not overlap it.
+private struct OpenLessLegacyTabBarHider: UIViewControllerRepresentable {
+  func makeUIViewController(context: Context) -> Controller {
+    Controller()
+  }
+
+  func updateUIViewController(_ uiViewController: Controller, context: Context) {
+    uiViewController.hideTabBarIfNeeded()
+  }
+
+  final class Controller: UIViewController {
+    private weak var cachedTabBar: UITabBar?
+    private var didReport = false
+
+    override func loadView() {
+      let view = UIView(frame: .zero)
+      view.backgroundColor = .clear
+      view.isUserInteractionEnabled = false
+      self.view = view
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+      super.viewDidAppear(animated)
+      hideTabBarIfNeeded()
+    }
+
+    override func viewDidLayoutSubviews() {
+      super.viewDidLayoutSubviews()
+      hideTabBarIfNeeded()
+    }
+
+    func hideTabBarIfNeeded() {
+      if cachedTabBar?.window == nil {
+        cachedTabBar = nil
+      }
+      guard cachedTabBar == nil else {
+        applyHiddenState(to: cachedTabBar!)
+        return
+      }
+      var source = "none"
+      var found: UITabBar?
+      var controller: UIViewController? = self
+      while let current = controller {
+        if let tabController = current as? UITabBarController {
+          found = tabController.tabBar
+          source = "tabController"
+          break
+        }
+        controller = current.parent
+      }
+      if found == nil, let root = view.window?.rootViewController {
+        found = Self.findTabBar(in: root)
+        if found != nil { source = "controllerTree" }
+      }
+      if found == nil, let rootView = view.window {
+        found = Self.findTabBar(in: rootView)
+        if found != nil { source = "viewTree" }
+      }
+      guard let found else { return }
+      cachedTabBar = found
+      applyHiddenState(to: found)
+      if !didReport {
+        didReport = true
+        VoiceDiagnostics.record(
+          "ios15_tabbar_hidden",
+          fields: [
+            "source": source,
+            "frame": String(format: "%.1fx%.1f", found.bounds.width, found.bounds.height),
+          ]
+        )
+      }
+    }
+
+    private func applyHiddenState(to tabBar: UITabBar) {
+      if !tabBar.isHidden { tabBar.isHidden = true }
+      if tabBar.isUserInteractionEnabled { tabBar.isUserInteractionEnabled = false }
+    }
+
+    private static func findTabBar(in controller: UIViewController) -> UITabBar? {
+      if let tabController = controller as? UITabBarController { return tabController.tabBar }
+      for child in controller.children {
+        if let found = findTabBar(in: child) { return found }
+      }
+      return nil
+    }
+
+    private static func findTabBar(in view: UIView) -> UITabBar? {
+      if let tabBar = view as? UITabBar { return tabBar }
+      for child in view.subviews {
+        if let found = findTabBar(in: child) { return found }
+      }
+      return nil
+    }
+  }
+}
+#endif
+
 extension View {
   @ViewBuilder
   func openLessHiddenTabBar() -> some View {
     if #available(iOS 16.0, *) {
       toolbar(.hidden, for: .tabBar)
     } else {
+      #if os(iOS)
+      background(
+        OpenLessLegacyTabBarHider()
+          .frame(width: 0, height: 0)
+          .allowsHitTesting(false)
+          .accessibilityHidden(true)
+      )
+      #else
       self
+      #endif
     }
   }
 
@@ -168,6 +277,33 @@ extension View {
   }
 }
 
+#if OPENLESS_HOST_APP
+@MainActor
+private func openLessPresentShareSheet(for item: URL) -> Bool {
+  let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+  let window = scenes.flatMap(\.windows).first(where: \.isKeyWindow) ?? scenes.flatMap(\.windows).first
+  var presenter = window?.rootViewController
+  while let presented = presenter?.presentedViewController {
+    presenter = presented
+  }
+  guard let presenter, presenter.viewIfLoaded?.window != nil else { return false }
+  let activity = UIActivityViewController(activityItems: [item], applicationActivities: nil)
+  if let popover = activity.popoverPresentationController {
+    popover.sourceView = presenter.view
+    popover.sourceRect = CGRect(
+      x: presenter.view.bounds.midX,
+      y: presenter.view.bounds.maxY,
+      width: 1,
+      height: 1
+    )
+    popover.permittedArrowDirections = []
+  }
+  presenter.present(activity, animated: true)
+  VoiceDiagnostics.record("ios15_share_sheet_presented", fields: ["opened": "true"])
+  return true
+}
+#endif
+
 struct OpenLessShareLink<Label: View>: View {
   let item: URL
   private let label: () -> Label
@@ -183,7 +319,14 @@ struct OpenLessShareLink<Label: View>: View {
       ShareLink(item: item, label: label)
     } else {
       Button {
+        #if OPENLESS_HOST_APP
+        if !openLessPresentShareSheet(for: item) {
+          UIPasteboard.general.url = item
+          VoiceDiagnostics.record("ios15_share_sheet_fallback_copy", fields: ["copied": "true"])
+        }
+        #else
         UIPasteboard.general.url = item
+        #endif
       } label: {
         label()
       }

@@ -241,9 +241,20 @@ nonisolated final class PiPCoexistenceAdapter: @unchecked Sendable {
     isStillActive: @escaping @Sendable () -> Bool,
     onApplied: (@Sendable () -> Void)? = nil
   ) {
+    let systemMajor = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
     guard controller.isPictureInPictureActive,
-      (15...27).contains(ProcessInfo.processInfo.operatingSystemVersion.majorVersion),
-      controller.contentSource?.sampleBufferDisplayLayer == nil else { return }
+      (15...27).contains(systemMajor),
+      controller.contentSource?.sampleBufferDisplayLayer == nil else {
+      VoiceDiagnostics.record(
+        "pip_coexistence_skipped",
+        fields: [
+          "systemMajor": String(systemMajor),
+          "active": String(controller.isPictureInPictureActive),
+          "sampleBufferLayer": String(controller.contentSource?.sampleBufferDisplayLayer != nil),
+        ]
+      )
+      return
+    }
     guard !scheduled else { return }
     cancelWorkItems()
     if adapter != nil { restore() }
@@ -254,6 +265,10 @@ nonisolated final class PiPCoexistenceAdapter: @unchecked Sendable {
     checkCount = 0
     updaterAttempts = 0
     let deadline = ProcessInfo.processInfo.systemUptime + 9.0
+    VoiceDiagnostics.record(
+      "pip_coexistence_begin",
+      fields: ["systemMajor": String(systemMajor), "deadline": "9.0"]
+    )
     prepareNativePostStart(token: token, deadline: deadline, isStillActive: isStillActive, onApplied: onApplied)
   }
 
@@ -269,9 +284,21 @@ nonisolated final class PiPCoexistenceAdapter: @unchecked Sendable {
       ProcessInfo.processInfo.systemUptime < deadline else { return }
     preparationAttempts += 1
     if installAfterNativeStart(controller: controller, token: token) {
+      VoiceDiagnostics.record(
+        "pip_coexistence_prepared",
+        fields: [
+          "attempt": String(preparationAttempts),
+          "originalType": String(originalContentType ?? -1),
+          "localType": proxy.flatMap(PiPRuntime.contentType).map(String.init) ?? "unknown",
+        ]
+      )
       scheduleBoundedPostStartChecks(token: token, deadline: deadline, isStillActive: isStillActive, onApplied: onApplied)
     } else if preparationAttempts < 3 {
       let delay = preparationAttempts == 1 ? 0.5 : 1.0
+      VoiceDiagnostics.record(
+        "pip_coexistence_prepare_retry",
+        fields: ["attempt": String(preparationAttempts), "delay": String(delay)]
+      )
       let item = DispatchWorkItem { [weak self] in
         MainActor.assumeIsolated {
           self?.prepareNativePostStart(token: token, deadline: deadline, isStillActive: isStillActive, onApplied: onApplied)
@@ -279,6 +306,8 @@ nonisolated final class PiPCoexistenceAdapter: @unchecked Sendable {
       }
       workItems.append(item)
       DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
+    } else {
+      VoiceDiagnostics.record("pip_coexistence_prepare_exhausted", fields: ["attempts": String(preparationAttempts)])
     }
   }
 
@@ -325,8 +354,19 @@ nonisolated final class PiPCoexistenceAdapter: @unchecked Sendable {
       let item = DispatchWorkItem { [weak self] in
         guard let self, self.generation == token, ProcessInfo.processInfo.systemUptime <= deadline else { return }
         self.checkCount += 1
-        guard isStillActive() else { return }
+        guard isStillActive() else {
+          VoiceDiagnostics.record("pip_coexistence_check_skipped", fields: ["check": String(self.checkCount), "reason": "inactive"])
+          return
+        }
         let current = self.proxy.flatMap(PiPRuntime.contentType)
+        VoiceDiagnostics.record(
+          "pip_coexistence_check",
+          fields: [
+            "check": String(self.checkCount),
+            "localType": current.map(String.init) ?? "unknown",
+            "submitted": String(self.submitted),
+          ]
+        )
         if current == 6 {
           self.submitted = true
           return
@@ -415,6 +455,14 @@ nonisolated final class PiPCoexistenceAdapter: @unchecked Sendable {
       config.contentType = 6
       set(currentState, NSSelectorFromString("setContentType:"), 6)
       self.submitted = true
+      VoiceDiagnostics.record(
+        "pip_coexistence_submitted",
+        fields: [
+          "attempt": String(self.updaterAttempts),
+          "requestedType": "6",
+          "readback": self.proxy.flatMap(PiPRuntime.contentType).map(String.init) ?? "unknown",
+        ]
+      )
       if let onApplied {
         DispatchQueue.main.async { onApplied() }
       }
