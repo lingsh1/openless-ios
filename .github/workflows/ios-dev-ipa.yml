@@ -1,11 +1,6 @@
 name: iOS Dev IPA
 
 on:
-  push:
-    branches: [design/mobile-ios-ui-baseline, ios15-ipa]
-    paths:
-      - openless-all/ios/**
-      - .github/workflows/ios-dev-ipa.yml
   workflow_dispatch:
 
 permissions:
