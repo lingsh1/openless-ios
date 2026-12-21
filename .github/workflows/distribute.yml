@@ -7,13 +7,6 @@ name: Distribute & Maintenance
 #   - On-demand upstream MicYou DSP sync check
 
 on:
-  release:
-    types: [published, edited]
-  schedule:
-    # 6-hourly cache budget hygiene + OSS mirror reconciliation
-    - cron: '17 */6 * * *'
-  repository_dispatch:
-    types: [mirror-release]
   workflow_dispatch:
     inputs:
       action:

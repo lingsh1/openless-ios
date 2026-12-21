@@ -8,9 +8,6 @@ name: Build
 # share 100% of the build logic, toolchains, and caches.
 
 on:
-  schedule:
-    # Warm release caches daily at 04:00 Beijing time on the default branch.
-    - cron: '0 20 * * *'
   workflow_dispatch:
     inputs:
       platform:

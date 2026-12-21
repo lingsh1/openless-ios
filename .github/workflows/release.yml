@@ -9,9 +9,6 @@ name: Release
 #    updater manifests and attaches all verified installers atomically to the Draft.
 
 on:
-  push:
-    tags:
-      - 'v*-tauri'
   workflow_dispatch:
     inputs:
       tag:
