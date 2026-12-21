@@ -17,6 +17,12 @@ import AVKit
 nonisolated enum PiPHiddenControls {
   static let proxyHiddenStyle = 5
   #if os(iOS)
+  static func preferredControlsStyle() -> Int {
+    ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 16 ? 2 : 1
+  }
+  static func setControlsStyleIfSupported(_ style: Int, on controller: AVPictureInPictureController) -> Bool {
+    false
+  }
   static func makeNativeController(source: AVPictureInPictureController.ContentSource) -> (controller: AVPictureInPictureController, hiddenControlsApplied: Bool) {
     (AVPictureInPictureController(contentSource: source), false)
   }
@@ -91,8 +97,22 @@ nonisolated enum PiPHiddenControls {
   nonisolated(unsafe) private static var construction: Construction?
   nonisolated(unsafe) private static var installed: Set<ObjectIdentifier> = []
   private typealias Getter = @convention(c) (AnyObject, Selector) -> Int
+  private typealias IntegerSetter = @convention(c) (AnyObject, Selector, Int) -> Void
 
   #if os(iOS)
+  static func preferredControlsStyle() -> Int {
+    ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 16 ? 2 : 1
+  }
+
+  /// iOS 15 uses controlsStyle=1 for the native VideoCall startup route.
+  static func setControlsStyleIfSupported(_ style: Int, on controller: AVPictureInPictureController) -> Bool {
+    let selector = NSSelectorFromString("setControlsStyle:")
+    guard let type = object_getClass(controller),
+      let setter = PiPRuntime.method(type, "setControlsStyle:", result: "v", arguments: ["q"]) else { return false }
+    unsafeBitCast(method_getImplementation(setter), to: IntegerSetter.self)(controller, selector, style)
+    return true
+  }
+
   static func makeNativeController(source: AVPictureInPictureController.ContentSource) -> (controller: AVPictureInPictureController, hiddenControlsApplied: Bool) {
     let major = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
     if (16...27).contains(major), let styled = makeController(source: source) {

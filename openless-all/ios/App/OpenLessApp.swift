@@ -45,7 +45,7 @@ private struct PiPInlineSourceHost: View {
   var body: some View {
     if keepAlive.shouldMountSource {
       PiPInlineSource(keepAlive: keepAlive)
-        .frame(width: 300, height: 1)
+        .frame(width: 300, height: 44)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
