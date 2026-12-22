@@ -202,13 +202,9 @@ final class VoiceSessionUseCase: ObservableObject {
       audio.setNoiseReductionEnabled(next.noiseReductionEnabled)
     }
     if autoKeepAliveChanged {
-      if next.pipAutoKeepAlive {
-        if isForeground { armPiPKeepAliveIfNeeded() } else { activatePiPKeepAliveInBackground() }
-      } else {
-        deactivatePiPKeepAlive()
-      }
+      if next.pipAutoKeepAlive { activatePiPKeepAlive() } else { deactivatePiPKeepAlive() }
     } else if captureChanged && next.pipAutoKeepAlive && !audio.isPiPActive {
-      if isForeground { armPiPKeepAliveIfNeeded() } else { activatePiPKeepAliveInBackground() }
+      activatePiPKeepAlive()
     }
 
     if engineChanged || localeChanged || scriptChanged {
@@ -527,18 +523,6 @@ final class VoiceSessionUseCase: ObservableObject {
 
   // MARK: - PiP & Host Liveness Heartbeat (Event-Driven, Zero Idle Timer)
 
-  /// Arms PiP keep-alive without starting a PiP window in the foreground.
-  func armPiPKeepAliveIfNeeded() {
-    guard audio.isPiPSupported else {
-      VoiceDiagnostics.record("voice_arm_pip_skipped", fields: ["reason": "unsupported"])
-      return
-    }
-    VoiceDiagnostics.record("voice_arm_pip")
-    audio.armPiP()
-    publishLiveness()
-  }
-
-  /// Explicitly starts PiP (keyboard/deep-link session or manual retry).
   func activatePiPKeepAlive() {
     guard audio.isPiPSupported else {
       VoiceDiagnostics.record("voice_activate_pip_skipped", fields: ["reason": "unsupported"])
@@ -548,18 +532,6 @@ final class VoiceSessionUseCase: ObservableObject {
     audio.activatePiP()
     publishLiveness()
   }
-
-  /// Starts automatic keep-alive PiP without allowing it to begin in the foreground.
-  func activatePiPKeepAliveInBackground() {
-    guard audio.isPiPSupported else {
-      VoiceDiagnostics.record("voice_activate_pip_skipped", fields: ["reason": "unsupported"])
-      return
-    }
-    VoiceDiagnostics.record("voice_activate_pip_background")
-    audio.activatePiPInBackground()
-    publishLiveness()
-  }
-
   /// Re-requests PiP startup without stopping an already-mounted or recovering controller.
   func retryPiPKeepAlive() {
     VoiceDiagnostics.record("voice_retry_pip", fields: ["active": String(audio.isPiPActive), "status": audio.pipStatusTitle])
@@ -574,12 +546,8 @@ final class VoiceSessionUseCase: ObservableObject {
 
   func handleSceneActiveChanged(isForeground: Bool) {
     self.isForeground = isForeground
-    if preferences.pipAutoKeepAlive && audio.isPiPSupported {
-      if isForeground {
-        audio.armPiP()
-      } else if !audio.isPiPActive {
-        audio.activatePiPInBackground()
-      }
+    if preferences.pipAutoKeepAlive && audio.isPiPSupported && !audio.isPiPActive {
+      audio.activatePiP()
     }
     publishLiveness()
   }
@@ -667,7 +635,7 @@ final class VoiceSessionUseCase: ObservableObject {
     await terminateSession(id: sessionID, error: message)
   }
 
-  func handleIPCCommand(_ command: VoiceIPCCommand, activatesPiPForStart: Bool = true) async {
+  func handleIPCCommand(_ command: VoiceIPCCommand) async {
     guard !command.isExpired(), command.sessionID == command.intent.sessionID else {
       VoiceDiagnostics.record("voice_ipc_ignored", fields: ["action": command.action.rawValue, "reason": "expired_or_mismatched"])
       return
@@ -675,9 +643,6 @@ final class VoiceSessionUseCase: ObservableObject {
     VoiceDiagnostics.record("voice_ipc_command", fields: ["action": command.action.rawValue, "session": command.sessionID.uuidString])
     switch command.action {
     case .startPiP:
-      if activatesPiPForStart {
-        activatePiPKeepAlive()
-      }
       await startSession(intent: command.intent)
     case .stopPiP:
       guard activeSessionID == command.sessionID else { return }

@@ -352,22 +352,12 @@ nonisolated final class ApplicationUseCasesTests: XCTestCase {
     }
 
     useCase.handleSceneActiveChanged(isForeground: true)
-    XCTAssertFalse(audio.isPiPActive, "Opening the host must not start PiP while foreground")
-    XCTAssertTrue(audio.isPiPArmed, "Opening the host must arm enabled keep-alive")
+    XCTAssertTrue(audio.isPiPActive, "Opening the host must restore enabled keep-alive")
     useCase.updatePreferences { $0.pipAutoKeepAlive = false }
-    XCTAssertFalse(audio.isPiPArmed, "Disabling auto keep-alive must release the armed state")
     useCase.handleSceneActiveChanged(isForeground: false)
     XCTAssertFalse(audio.isPiPActive)
     useCase.updatePreferences { $0.pipAutoKeepAlive = true }
-    XCTAssertTrue(audio.isPiPActive, "Enabling auto keep-alive while backgrounded must start PiP")
-    useCase.updatePreferences { $0.pipAutoKeepAlive = false }
-    XCTAssertFalse(audio.isPiPActive)
-    useCase.handleSceneActiveChanged(isForeground: true)
-    useCase.updatePreferences { $0.pipAutoKeepAlive = true }
-    XCTAssertFalse(audio.isPiPActive, "Enabling auto keep-alive must not start PiP while foreground")
-    XCTAssertTrue(audio.isPiPArmed)
-    useCase.handleSceneActiveChanged(isForeground: false)
-    XCTAssertTrue(audio.isPiPActive, "Backgrounding must start enabled keep-alive")
+    XCTAssertTrue(audio.isPiPActive)
     audio.isPiPActive = false
     useCase.retryPiPKeepAlive()
     XCTAssertTrue(audio.isPiPActive, "Manual retry must re-arm PiP after a failed start")

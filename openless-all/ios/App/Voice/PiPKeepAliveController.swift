@@ -98,7 +98,6 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
   var diagnosticSummary: String {
     "pip(route=videoCall, supported=\(isSupported), armed=\(isArmed), active=\(isActive), "
       + "ready=\(isReady), possible=\(isPossible), suspended=\(isSuspended), hidden=\(defaultHidden), "
-      + "foreground=\(inForeground), manualRequested=\(manualStartRequested), "
       + "attached=\(sourceView.window != nil), mount=\(shouldMountSource), "
       + "hiddenControlsPolicyInstalled=\(hiddenControlsApplied), "
       + "controlsStyle=\(controlsStyleValue.map(String.init) ?? "unavailable"), "
@@ -126,8 +125,8 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
   private var startupBackgroundTask: UIBackgroundTaskIdentifier = .invalid
   private var explicitStop = false
   private var manualStartRequested = false
-  private var startRequestAllowsForeground = false
   private var starting = false
+  private var useCompactStartupSize = false
   private var protectedDataUnavailable = false
   private var lockRecovery = PiPLockRecovery()
   private var inForeground = UIApplication.shared.applicationState == .active
@@ -176,14 +175,10 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
       let hadController = self.pipController != nil
       let hasController = self.makeControllerIfNeeded()
       let created = !hadController && hasController
-      if created && !self.starting && !self.isConfirmedActive && !self.pendingLegacyRetry {
-        if self.manualStartRequested {
-          self.beginStartupAttemptIfNeeded()
-        } else if self.needsReestablish && !self.inForeground {
-          self.manualStartRequested = true
-          self.startRequestAllowsForeground = false
-          self.beginStartupAttemptIfNeeded()
-        }
+      if created && !self.starting && !self.isConfirmedActive && !self.pendingLegacyRetry,
+        self.manualStartRequested || (self.needsReestablish && self.inForeground) {
+        self.manualStartRequested = true
+        self.beginStartupAttemptIfNeeded()
       }
       if created {
         self.onStateChanged?()
@@ -200,28 +195,12 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
 
   // MARK: - Public Lifecycle API
 
-  /// Arms compact VideoCall PiP and mounts `PiPInlineSource` without requesting a start.
-  func armIfNeeded(defaultHidden: Bool = true) {
-    if isArmed {
-      self.defaultHidden = defaultHidden
-      updateMountState()
-      makeControllerIfNeeded()
-      onStateChanged?()
-      return
-    }
-    arm(defaultHidden: defaultHidden, event: "pip_arm")
-  }
-
   /// Arms compact VideoCall PiP and requests mounting of `PiPInlineSource`.
   func activate(defaultHidden: Bool = true) {
-    arm(defaultHidden: defaultHidden, event: "pip_activate")
-  }
-
-  private func arm(defaultHidden: Bool, event: String) {
     let applicationState = UIApplication.shared.applicationState
     inForeground = applicationState == .active
     VoiceDiagnostics.record(
-      event,
+      "pip_activate",
       fields: [
         "armedBefore": String(isArmed),
         "active": String(isActive),
@@ -254,13 +233,9 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
   }
 
   /// Explicitly starts PiP as soon as `sourceView` is mounted in a window and `isPictureInPicturePossible` is true.
-  /// Automatic keep-alive callers pass `allowForegroundStart: false` so launch/foreground
-  /// reconciliation can only arm or start in the background.
-  func startIfPossible(allowForegroundStart: Bool = true) {
+  func startIfPossible() {
     let applicationState = UIApplication.shared.applicationState
-    if allowForegroundStart {
-      inForeground = applicationState == .active
-    }
+    inForeground = applicationState == .active
     VoiceDiagnostics.record(
       "pip_start_attempt",
       fields: [
@@ -273,7 +248,6 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
         "attached": String(sourceView.window != nil),
         "possible": String(isPossible),
         "foreground": String(inForeground),
-        "allowForeground": String(allowForegroundStart),
         "applicationState": String(applicationState.rawValue),
       ]
     )
@@ -282,16 +256,11 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
       VoiceDiagnostics.record("pip_start_skipped", fields: ["reason": "state_guard"])
       return
     }
-    if inForeground && !allowForegroundStart {
-      VoiceDiagnostics.record("pip_start_skipped", fields: ["reason": "foreground_auto_keep_alive"])
-      return
-    }
     guard !starting, !pendingLegacyRetry else {
       VoiceDiagnostics.record("pip_start_skipped", fields: ["reason": "already_starting"])
       return
     }
     if manualStartRequested {
-      if allowForegroundStart { startRequestAllowsForeground = true }
       VoiceDiagnostics.record("pip_start_requeued", fields: ["reason": "manual_request_exists"])
       if pipController == nil {
         updateMountState()
@@ -311,7 +280,6 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
     didRetryLegacyPiPStart = false
     lastError = nil
     manualStartRequested = true
-    startRequestAllowsForeground = allowForegroundStart
     guard makeControllerIfNeeded() else {
       beginStartupBackgroundTask()
       scheduleStartTimeout(seconds: inForeground ? 12 : 6)
@@ -330,8 +298,7 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
 
   private func beginStartupAttemptIfNeeded() {
     guard isArmed, manualStartRequested, !starting, !pendingLegacyRetry,
-      !isConfirmedActive, pipController != nil,
-      !inForeground || startRequestAllowsForeground else { return }
+      !isConfirmedActive, pipController != nil else { return }
     prepareForPiPStart()
     beginStartupBackgroundTask()
     if startTimeoutTask == nil {
@@ -371,13 +338,11 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
 
   func handleMediaServicesReset() {
     guard isArmed else { return }
-    let allowsForegroundStart = manualStartRequested && startRequestAllowsForeground
-    let resumeStart = !inForeground || allowsForegroundStart
     disposeController(stop: false)
     needsReestablish = true
     lastError = "media_services_reset"
-    if resumeStart {
-      startIfPossible(allowForegroundStart: allowsForegroundStart)
+    if inForeground {
+      startIfPossible()
     }
     updateMountState()
     onStateChanged?()
@@ -391,14 +356,6 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
       return
     }
     if isForeground {
-      if !startRequestAllowsForeground && (manualStartRequested || starting) && !isConfirmedActive {
-        // Cancel a background-only automatic start before it can flash a PiP window
-        // while the user is back in the host app. Explicit keyboard/deep-link requests
-        // set startRequestAllowsForeground and continue normally.
-        needsReestablish = true
-        disposeController(stop: true)
-        endStartupBackgroundTask()
-      }
       if entered { recoveryAttemptsRemaining = 2 }
       protectedDataUnavailable = !UIApplication.shared.isProtectedDataAvailable
       didRefreshOnBackground = false
@@ -407,13 +364,11 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
         installPostStartEnhancements()
       } else if isConfirmedActive && isSuspended {
         scheduleRecovery()
-      } else if manualStartRequested && startRequestAllowsForeground {
-        // Explicit keyboard/deep-link/manual starts may already be queried while
-        // foreground. Auto keep-alive only arms here and starts on background.
+      } else if entered || needsReestablish {
         startIfPossible()
       }
     } else {
-      startIfPossible(allowForegroundStart: false)
+      startIfPossible()
       refreshBackgroundContentIfNeeded()
     }
     updateMountState()
@@ -463,10 +418,10 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
     // Create the ContentSource only after SwiftUI has mounted the source view in a window.
     guard sourceView.window != nil, !sourceView.bounds.isEmpty else { return false }
 
-    let compactSize = Self.compactPiPSize
+    let contentSize = Self.hiddenPiPSize
     let videoCall = AVPictureInPictureVideoCallViewController()
-    videoCall.preferredContentSize = compactSize
-    videoCall.view.frame = CGRect(origin: .zero, size: compactSize)
+    videoCall.preferredContentSize = contentSize
+    videoCall.view.frame = CGRect(origin: .zero, size: contentSize)
     videoCall.view.backgroundColor = .clear
     videoCall.view.isOpaque = false
     videoCall.view.layer.backgroundColor = UIColor.clear.cgColor
@@ -524,8 +479,7 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
           if !self.didConfirmStart {
             self.prepareForPiPStart()
           }
-          if self.manualStartRequested && !self.starting && !self.isActive,
-            !self.inForeground || self.startRequestAllowsForeground {
+          if self.manualStartRequested && !self.starting && !self.isActive {
             self.requestPiPStartWhenReady(attempt: 0)
           }
           self.onStateChanged?()
@@ -559,13 +513,6 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
       self.startRetryTask = nil
       guard self.isArmed, self.manualStartRequested, !self.starting, !self.isConfirmedActive,
         !self.protectedDataUnavailable, let controller = self.pipController else { return }
-      if self.inForeground && !self.startRequestAllowsForeground {
-        self.needsReestablish = true
-        self.disposeController(stop: true)
-        self.endStartupBackgroundTask()
-        self.onStateChanged?()
-        return
-      }
 
       let sourceReady = self.sourceView.window != nil && !self.sourceView.bounds.isEmpty
       if attempt == 0 || (sourceReady && controller.isPictureInPicturePossible) || attempt == 12 {
@@ -651,7 +598,7 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
 
   /// Flushes the source and VideoCall content layout before AVKit snapshots them for PiP.
   private func prepareForPiPStart() {
-    applyPiPContentSize(didConfirmStart ? Self.hiddenPiPSize : Self.compactPiPSize)
+    applyPiPContentSize(useCompactStartupSize ? Self.compactPiPSize : Self.hiddenPiPSize)
     sourceView.setNeedsLayout()
     sourceView.layoutIfNeeded()
     if let superview = sourceView.superview {
@@ -775,10 +722,8 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
       if isArmed {
         if isConfirmedActive {
           installPostStartEnhancements()
-        } else if manualStartRequested {
-          startIfPossible(allowForegroundStart: startRequestAllowsForeground)
-        } else if recover && UIApplication.shared.applicationState != .active {
-          startIfPossible(allowForegroundStart: false)
+        } else if (recover || inForeground) && UIApplication.shared.applicationState == .active {
+          startIfPossible()
         }
       }
     }
@@ -812,7 +757,7 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
     pendingLegacyRetry = false
     starting = false
     manualStartRequested = false
-    startRequestAllowsForeground = false
+    useCompactStartupSize = false
   }
 
   private func disposeController(stop: Bool) {
@@ -840,6 +785,7 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
 
   private func started() {
     clearStartup()
+    useCompactStartupSize = false
     didConfirmStart = true
     didRetryLegacyPiPStart = false
     recoveryTask?.cancel()
@@ -882,19 +828,12 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
         self.endStartupBackgroundTask()
         return
       }
-      if self.inForeground && !self.manualStartRequested {
-        // Never flash an automatic keep-alive window on a foreground return.
-        self.needsReestablish = true
-        self.endStartupBackgroundTask()
-        self.onStateChanged?()
-        return
-      }
       self.recoveryAttemptsRemaining -= 1
       if self.isSuspended {
         // Give AVKit a chance to resume an existing window before replacing it.
         self.disposeController(stop: true)
       }
-      self.startIfPossible(allowForegroundStart: self.startRequestAllowsForeground)
+      self.startIfPossible()
       if !self.isRecovering { self.endStartupBackgroundTask() }
     }
   }
@@ -927,7 +866,6 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
   /// geometry/layout and request a fresh start 0.2s later on the same controller.
   private func retryLegacyPiPStartIfNeeded(reason: String) -> Bool {
     guard isArmed, !explicitStop, !didRetryLegacyPiPStart, pipController != nil else { return false }
-    guard !inForeground || startRequestAllowsForeground else { return false }
     didRetryLegacyPiPStart = true
     pendingLegacyRetry = true
     startRetryTask?.cancel()
@@ -951,6 +889,7 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
         self.onStateChanged?()
         return
       }
+      self.useCompactStartupSize = true
       self.prepareForPiPStart()
       controller.requiresLinearPlayback = true
       controller.canStartPictureInPictureAutomaticallyFromInline = true
@@ -1014,25 +953,11 @@ extension PiPKeepAliveController: AVPictureInPictureControllerDelegate {
     if Thread.isMainThread {
       MainActor.assumeIsolated {
         guard self.matchesController(identity) else { return }
-        if self.inForeground && !self.startRequestAllowsForeground && !self.isConfirmedActive {
-          self.needsReestablish = true
-          self.disposeController(stop: true)
-          self.endStartupBackgroundTask()
-          self.onStateChanged?()
-          return
-        }
         self.started()
       }
     } else {
       Task { @MainActor [weak self] in
         guard let self, self.matchesController(identity) else { return }
-        if self.inForeground && !self.startRequestAllowsForeground && !self.isConfirmedActive {
-          self.needsReestablish = true
-          self.disposeController(stop: true)
-          self.endStartupBackgroundTask()
-          self.onStateChanged?()
-          return
-        }
         self.started()
       }
     }
