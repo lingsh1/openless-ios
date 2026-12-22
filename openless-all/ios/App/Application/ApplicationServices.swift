@@ -265,11 +265,34 @@ final class HostAudioRuntimeAdapter: AudioRuntimePort {
   var isPiPActive: Bool { pip.isReady }
   var pipStatusTitle: String { pip.statusTitle }
 
+  func armPiP() {
+    VoiceDiagnostics.record(
+      "audio_adapter_arm_pip",
+      fields: [
+        "supported": String(pip.isSupported),
+        "armedBefore": String(pip.isArmed),
+        "activeBefore": String(pip.isReady),
+      ]
+    )
+    audio.setStandbyKeepAliveArmed(true)
+    pip.armIfNeeded(defaultHidden: true)
+  }
+
   func activatePiP() {
     VoiceDiagnostics.record("audio_adapter_activate_pip", fields: ["supported": String(pip.isSupported), "activeBefore": String(pip.isReady)])
     audio.setStandbyKeepAliveArmed(true)
     pip.activate(defaultHidden: true)
     pip.startIfPossible()
+  }
+
+  func activatePiPInBackground() {
+    VoiceDiagnostics.record(
+      "audio_adapter_activate_pip_background",
+      fields: ["supported": String(pip.isSupported), "activeBefore": String(pip.isReady)]
+    )
+    audio.setStandbyKeepAliveArmed(true)
+    pip.armIfNeeded(defaultHidden: true)
+    pip.startIfPossible(allowForegroundStart: false)
   }
 
   func deactivatePiP() {
@@ -602,7 +625,7 @@ final class ApplicationServices {
     let task = Task { @MainActor [weak self] in
       guard let self, !self.isClosed else { return }
       if self.voice.preferences.pipAutoKeepAlive && self.pipController.isSupported {
-        self.voice.activatePiPKeepAlive()
+        self.voice.armPiPKeepAliveIfNeeded()
       }
       try? self.mailbox?.recoverUncertainInsertions()
       self.voice.publishIdleStatusIfNotBusy()
@@ -673,7 +696,8 @@ final class ApplicationServices {
     prepareVoicePipelineInBackground()
     let processing = Task { @MainActor [weak self] in
       guard let self, !self.isClosed else { return }
-      await self.voice.handleIPCCommand(command)
+      // Deep links already activated PiP synchronously above.
+      await self.voice.handleIPCCommand(command, activatesPiPForStart: false)
     }
     returnTask?.cancel()
     returnTask = Task { @MainActor [weak self] in

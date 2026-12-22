@@ -257,16 +257,20 @@ nonisolated final class ModelsAndDomainTests: XCTestCase {
     XCTAssertNil(pip.sourceView.window)
     XCTAssertEqual(pip.statusTitle, pip.isSupported ? "未开启" : "设备不支持画中画")
 
-    pip.activate(defaultHidden: true)
+    pip.armIfNeeded(defaultHidden: true)
     XCTAssertTrue(pip.isArmed)
     XCTAssertTrue(pip.shouldMountSource)
     XCTAssertTrue(pip.defaultHidden)
+    XCTAssertFalse(pip.isRecovering)
     XCTAssertGreaterThanOrEqual(stateChangeCount, 1)
     XCTAssertTrue(pip.diagnosticSummary.contains("route=videoCall"))
 
+    // A background keep-alive request may not start PiP before the source attaches.
+    pip.handleScenePhaseChanged(isForeground: false)
+    XCTAssertFalse(pip.isActive)
+
     // Calling startIfPossible and scene-phase changes before sourceView attaches to a window must not crash.
     pip.startIfPossible()
-    pip.handleScenePhaseChanged(isForeground: false)
     pip.updateVisualState(.recording)
     pip.handleScenePhaseChanged(isForeground: true)
 

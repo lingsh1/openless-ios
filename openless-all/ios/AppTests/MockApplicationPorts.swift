@@ -123,13 +123,31 @@ final class MockAudioRuntimePort: AudioRuntimePort {
   var startCount = 0
   var stopCount = 0
   var cancelCount = 0
+  var armPiPCount = 0
+  var isPiPArmed = false
   var displayedPhases: [VoicePhase] = []
   var capturedOnPCM: (@Sendable (Data) -> Void)?
   var capturedOnLevel: (@Sendable (Float) -> Void)?
   var shouldFailStart: Error?
 
-  func activatePiP() { isPiPActive = true }
-  func deactivatePiP() { isPiPActive = false }
+  func armPiP() {
+    armPiPCount += 1
+    isPiPArmed = true
+  }
+
+  func activatePiP() {
+    isPiPArmed = true
+    isPiPActive = true
+  }
+
+  func activatePiPInBackground() {
+    activatePiP()
+  }
+
+  func deactivatePiP() {
+    isPiPArmed = false
+    isPiPActive = false
+  }
 
   func startCapture(
     onPCM: @escaping @Sendable (Data) -> Void,

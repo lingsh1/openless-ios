@@ -158,7 +158,9 @@ protocol AudioRuntimePort: AnyObject, Sendable {
   var isPiPSupported: Bool { get }
   var isPiPActive: Bool { get }
   var pipStatusTitle: String { get }
+  func armPiP()
   func activatePiP()
+  func activatePiPInBackground()
   func deactivatePiP()
   func startCapture(
     onPCM: @escaping @Sendable (Data) -> Void,
