@@ -221,25 +221,7 @@ struct DictusToolbarView: View {
   private var candidateStrip: some View {
     HStack(spacing: 4) {
       if !model.showInlinePreedit && !model.preedit.isEmpty {
-        ScrollViewReader { preeditProxy in
-          ScrollView(.horizontal, showsIndicators: false) {
-            Text(verbatim: model.preedit)
-              .font(.system(size: 13, weight: .medium))
-              .foregroundStyle(KeyboardThemeColors.voicePrimaryColor)
-              .lineLimit(1)
-              .fixedSize(horizontal: true, vertical: false)
-              .padding(.horizontal, 8)
-              .frame(height: 28)
-              .dictusGlassCapsule()
-              .id("preeditTail")
-          }
-          .frame(width: 124)
-          .frame(height: 28)
-          .accessibilityIdentifier("keyboardPreeditCapsule")
-          .onChange(of: model.preedit) { _ in
-            preeditProxy.scrollTo("preeditTail", anchor: .trailing)
-          }
-        }
+        PreeditCapsule(text: model.preedit)
       }
 
       ScrollViewReader { scrollProxy in
@@ -531,6 +513,50 @@ struct DictusToolbarView: View {
     return model.activeStyleTitle == "Raw"
       ? model.localizer.text("原文")
       : model.activeStyleTitle
+  }
+}
+
+// MARK: - Candidate Bar Pinyin Capsule
+
+private struct PreeditTextWidthKey: PreferenceKey {
+  static var defaultValue: CGFloat = 0
+  static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+    value = max(value, nextValue())
+  }
+}
+
+private struct PreeditCapsule: View {
+  let text: String
+  @State private var contentWidth: CGFloat = 0
+
+  var body: some View {
+    ScrollViewReader { preeditProxy in
+      ScrollView(.horizontal, showsIndicators: false) {
+        Text(verbatim: text)
+          .font(.system(size: 13, weight: .medium))
+          .foregroundStyle(KeyboardThemeColors.voicePrimaryColor)
+          .lineLimit(1)
+          .fixedSize(horizontal: true, vertical: false)
+          .padding(.horizontal, 8)
+          .frame(height: 28)
+          .background(
+            GeometryReader { geometry in
+              Color.clear.preference(key: PreeditTextWidthKey.self, value: geometry.size.width)
+            }
+          )
+          .dictusGlassCapsule()
+          .id("preeditTail")
+      }
+      .frame(width: min(max(contentWidth, 28), 124))
+      .frame(height: 28)
+      .accessibilityIdentifier("keyboardPreeditCapsule")
+      .onPreferenceChange(PreeditTextWidthKey.self) { width in
+        contentWidth = width
+      }
+      .onChange(of: text) { _ in
+        preeditProxy.scrollTo("preeditTail", anchor: .trailing)
+      }
+    }
   }
 }
 
