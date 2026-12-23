@@ -29,9 +29,6 @@ final class KeyboardInputEngine: ObservableObject {
       if oldValue.language != preferences.language {
         setLanguage(preferences.language, persist: false)
       }
-      if oldValue.showInlinePreedit != preferences.showInlinePreedit {
-        inlinePreeditEnabled = preferences.showInlinePreedit
-      }
       if !preferences.englishPredictions && language == .english && preedit.isEmpty {
         candidates = []
         hasMoreCandidates = false

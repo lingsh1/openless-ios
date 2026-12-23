@@ -547,7 +547,7 @@ private struct PreeditCapsule: View {
           .dictusGlassCapsule()
           .id("preeditTail")
       }
-      .frame(width: min(max(contentWidth, 28), 124))
+      .frame(width: min(max(contentWidth, 20), 124))
       .frame(height: 28)
       .accessibilityIdentifier("keyboardPreeditCapsule")
       .onPreferenceChange(PreeditTextWidthKey.self) { width in
