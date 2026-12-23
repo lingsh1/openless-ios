@@ -29,6 +29,9 @@ final class KeyboardInputEngine: ObservableObject {
       if oldValue.language != preferences.language {
         setLanguage(preferences.language, persist: false)
       }
+      if oldValue.showInlinePreedit != preferences.showInlinePreedit {
+        inlinePreeditEnabled = preferences.showInlinePreedit
+      }
       if !preferences.englishPredictions && language == .english && preedit.isEmpty {
         candidates = []
         hasMoreCandidates = false
@@ -70,6 +73,9 @@ final class KeyboardInputEngine: ObservableObject {
   private var lastVocabularyRevision: String?
   private var lastPredictionKey: String?
   private var isSyncingMarkedText = false
+  private var inlinePreeditEnabled = true
+  private var compositionCursorOffset = 0
+  private var lastMarkedTextSyncAt: TimeInterval = 0
 
   private static let doubleSpaceInterval: TimeInterval = 0.45
 
@@ -369,19 +375,49 @@ final class KeyboardInputEngine: ObservableObject {
     hasMoreCandidates = snapshot.hasNextPage
   }
 
+  var hasPreedit: Bool { !preedit.isEmpty }
+
+  func setInlinePreeditEnabled(_ enabled: Bool, proxy: UITextDocumentProxy? = nil) {
+    inlinePreeditEnabled = enabled
+    guard let proxy, !preedit.isEmpty else { return }
+    if enabled {
+      let cursor = min(max(compositionCursorOffset, 0), rawInput.count)
+      compositionCursorOffset = cursor
+      syncMarkedText(preedit, proxy: proxy, cursorRawOffset: cursor)
+    } else {
+      clearMarkedText(proxy: proxy)
+    }
+  }
+
+  func moveCompositionCursor(by delta: Int, proxy: UITextDocumentProxy) -> Bool {
+    guard inlinePreeditEnabled, !preedit.isEmpty else { return false }
+    let next = max(0, min(rawInput.count, compositionCursorOffset + delta))
+    compositionCursorOffset = next
+    syncMarkedText(preedit, proxy: proxy, cursorRawOffset: next)
+    return true
+  }
+
+  func resumeHostCompositionCheck(proxy: UITextDocumentProxy) {
+    reconcileHostComposition(proxy: proxy)
+  }
+
   func clearComposition(proxy: UITextDocumentProxy? = nil) {
     let hadComposition = !preedit.isEmpty
     if let rimeSession, hadComposition {
       _ = rimeSession.clearComposition()
     }
     resetCompositionState()
-    if hadComposition, let proxy {
+    if hadComposition, inlinePreeditEnabled, let proxy {
       clearMarkedText(proxy: proxy)
     }
   }
 
   func textDidChange(proxy: UITextDocumentProxy) {
     guard !isSyncingMarkedText else { return }
+    if inlinePreeditEnabled, !preedit.isEmpty {
+      reconcileHostComposition(proxy: proxy)
+      return
+    }
     syncReturnKey(proxy: proxy)
     if preedit.isEmpty && searchSink == nil {
       syncAutoCapitalization(proxy: proxy)
@@ -602,13 +638,15 @@ final class KeyboardInputEngine: ObservableObject {
     preedit = snapshot.preedit
     rawInput = snapshot.rawInput
     hasMoreCandidates = snapshot.hasNextPage
+    let selectedRawOffset = min(max(cursorRawOffset ?? rawInput.count, 0), rawInput.count)
+    compositionCursorOffset = snapshot.preedit.isEmpty ? 0 : selectedRawOffset
 
     if preedit.isEmpty {
       candidates = []
       candidateOrigins = []
       loadedRimeCandidateCount = 0
       isCandidateDrawerExpanded = false
-      if hadComposition && snapshot.committedText.isEmpty {
+      if hadComposition && snapshot.committedText.isEmpty && inlinePreeditEnabled {
         clearMarkedText(proxy: proxy)
       }
       syncReturnKey(proxy: proxy)
@@ -619,7 +657,9 @@ final class KeyboardInputEngine: ObservableObject {
     }
 
     syncReturnKey(proxy: proxy)
-    syncMarkedText(preedit, proxy: proxy, cursorRawOffset: cursorRawOffset ?? rawInput.count)
+    if inlinePreeditEnabled {
+      syncMarkedText(preedit, proxy: proxy, cursorRawOffset: selectedRawOffset)
+    }
 
     let supplementary = predictionEngine.supplementaryCandidates(for: rawInput, chinese: true, limit: 3)
     var seen = Set<String>()
@@ -641,6 +681,7 @@ final class KeyboardInputEngine: ObservableObject {
   private func resetCompositionState() {
     preedit = ""
     rawInput = ""
+    compositionCursorOffset = 0
     candidates = []
     candidateOrigins = []
     loadedRimeCandidateCount = 0
@@ -784,11 +825,12 @@ final class KeyboardInputEngine: ObservableObject {
   }
 
   private func syncMarkedText(_ text: String, proxy: UITextDocumentProxy, cursorRawOffset: Int) {
-    guard searchSink == nil else { return }
+    guard inlinePreeditEnabled, searchSink == nil else { return }
     let length = (text as NSString).length
     let cursor = min(markedTextUTF16Offset(forRawLetterOffset: cursorRawOffset, in: text), length)
     isSyncingMarkedText = true
     defer { isSyncingMarkedText = false }
+    lastMarkedTextSyncAt = ProcessInfo.processInfo.systemUptime
     proxy.setMarkedText(text, selectedRange: NSRange(location: cursor, length: 0))
   }
 
@@ -796,6 +838,7 @@ final class KeyboardInputEngine: ObservableObject {
     guard searchSink == nil else { return }
     isSyncingMarkedText = true
     defer { isSyncingMarkedText = false }
+    lastMarkedTextSyncAt = ProcessInfo.processInfo.systemUptime
     proxy.setMarkedText("", selectedRange: NSRange(location: 0, length: 0))
     proxy.unmarkText()
   }
@@ -806,9 +849,10 @@ final class KeyboardInputEngine: ObservableObject {
       sink.setText(sink.getText() + text)
       return
     }
-    let hadMarkedText = !preedit.isEmpty
+    let hadMarkedText = inlinePreeditEnabled && !preedit.isEmpty
     isSyncingMarkedText = true
     defer { isSyncingMarkedText = false }
+    lastMarkedTextSyncAt = ProcessInfo.processInfo.systemUptime
     if hadMarkedText && !continuesComposition {
       let length = (text as NSString).length
       proxy.setMarkedText(text, selectedRange: NSRange(location: length, length: 0))
@@ -835,18 +879,41 @@ final class KeyboardInputEngine: ObservableObject {
   }
 
   private func compositionCursorRawOffset(proxy: UITextDocumentProxy) -> Int {
-    let raw = rawInput
-    guard !preedit.isEmpty, !raw.isEmpty else { return raw.count }
+    guard inlinePreeditEnabled else { return rawInput.count }
+    return min(max(compositionCursorOffset, 0), rawInput.count)
+  }
+
+  private func reconcileHostComposition(proxy: UITextDocumentProxy) {
+    guard inlinePreeditEnabled, !preedit.isEmpty else { return }
+    let now = ProcessInfo.processInfo.systemUptime
+    guard now - lastMarkedTextSyncAt >= 0.15 else { return }
+    if let offset = hostPreeditCursorOffset(proxy: proxy) {
+      compositionCursorOffset = offset
+      return
+    }
+    // The host dropped the marked range (for example, the user tapped the input field).
+    // Drop the engine-side composition so the next keystroke does not resurrect stale pinyin.
+    _ = rimeSession?.clearComposition()
+    resetCompositionState()
+    syncReturnKey(proxy: proxy)
+    syncAutoCapitalization(proxy: proxy)
+    refreshContextPredictions(using: proxy)
+  }
+
+  private func hostPreeditCursorOffset(proxy: UITextDocumentProxy) -> Int? {
+    guard !preedit.isEmpty else { return 0 }
     let before = proxy.documentContextBeforeInput ?? ""
+    let after = proxy.documentContextAfterInput ?? ""
     let characters = Array(preedit)
-    for count in stride(from: characters.count, through: 1, by: -1) {
-      let prefix = String(characters.prefix(count))
-      if before.hasSuffix(prefix) {
-        let letters = characters.prefix(count).reduce(0) { $0 + ($1.isLetter ? 1 : 0) }
-        return min(max(letters, 0), raw.count)
+    for split in stride(from: characters.count, through: 0, by: -1) {
+      let prefix = String(characters.prefix(split))
+      let suffix = String(characters.suffix(characters.count - split))
+      if before.hasSuffix(prefix) && after.hasPrefix(suffix) {
+        let letters = prefix.reduce(0) { $0 + ($1.isLetter ? 1 : 0) }
+        return min(max(letters, 0), rawInput.count)
       }
     }
-    return raw.count
+    return nil
   }
 
   private func replayRime(_ raw: String) -> OLRimeSnapshot? {

@@ -59,6 +59,7 @@ final class KeyboardChromeModel: ObservableObject {
   @Published var canShowClipboard: Bool = false
   @Published var showClipboardButton: Bool = true
   @Published var showStyleSelector: Bool = true
+  @Published var showInlinePreedit: Bool = true
   @Published var canUndoVoiceInsertion: Bool = false
   @Published var voiceButtonPlacement: VoiceButtonPlacement = .toolbar
   @Published var hasFullAccess: Bool = false
@@ -219,6 +220,28 @@ struct DictusToolbarView: View {
 
   private var candidateStrip: some View {
     HStack(spacing: 4) {
+      if !model.showInlinePreedit && !model.preedit.isEmpty {
+        ScrollViewReader { preeditProxy in
+          ScrollView(.horizontal, showsIndicators: false) {
+            Text(verbatim: model.preedit)
+              .font(.system(size: 13, weight: .medium))
+              .foregroundStyle(KeyboardThemeColors.voicePrimaryColor)
+              .lineLimit(1)
+              .fixedSize(horizontal: true, vertical: false)
+              .padding(.horizontal, 8)
+              .frame(height: 28)
+              .dictusGlassCapsule()
+              .id("preeditTail")
+          }
+          .frame(width: 124)
+          .frame(height: 28)
+          .accessibilityIdentifier("keyboardPreeditCapsule")
+          .onChange(of: model.preedit) { _ in
+            preeditProxy.scrollTo("preeditTail", anchor: .trailing)
+          }
+        }
+      }
+
       ScrollViewReader { scrollProxy in
         ScrollView(.horizontal, showsIndicators: false) {
           LazyHStack(spacing: 0) {

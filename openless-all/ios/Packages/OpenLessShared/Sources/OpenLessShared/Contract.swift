@@ -272,6 +272,7 @@ public struct KeyboardPreferences: Codable, Equatable, Sendable {
   public var voiceButtonPlacement: VoiceButtonPlacement
   public var showStyleSelector: Bool
   public var showClipboardButton: Bool
+  public var showInlinePreedit: Bool
   public var longPressSpaceRecords: Bool
   public var hapticFeedback: Bool {
     didSet {
@@ -309,6 +310,7 @@ public struct KeyboardPreferences: Codable, Equatable, Sendable {
     voiceButtonPlacement: VoiceButtonPlacement = .toolbar,
     showStyleSelector: Bool = true,
     showClipboardButton: Bool = true,
+    showInlinePreedit: Bool = true,
     longPressSpaceRecords: Bool = false,
     hapticFeedback: Bool = true,
     hapticStrength: HapticFeedbackStrength? = nil,
@@ -330,6 +332,7 @@ public struct KeyboardPreferences: Codable, Equatable, Sendable {
     self.voiceButtonPlacement = voiceButtonPlacement
     self.showStyleSelector = showStyleSelector
     self.showClipboardButton = showClipboardButton
+    self.showInlinePreedit = showInlinePreedit
     self.longPressSpaceRecords = longPressSpaceRecords
     let resolvedStrength = hapticStrength ?? (hapticFeedback ? .medium : .off)
     self.hapticStrength = resolvedStrength
@@ -349,7 +352,7 @@ public struct KeyboardPreferences: Codable, Equatable, Sendable {
 
   private enum CodingKeys: String, CodingKey {
     case version, language, heightScale, voiceButtonPlacement, showStyleSelector, showClipboardButton
-    case longPressSpaceRecords
+    case showInlinePreedit, longPressSpaceRecords
     case hapticFeedback, hapticStrength, keyClickSound, autoCapitalization, smartPunctuation
     case englishPredictions, fuzzyPinyin, captureStrategy, preferredLocalEngine
     case preferredSpeechLocale, chineseScriptPreference, pipAutoKeepAlive, noiseReductionEnabled
@@ -363,6 +366,7 @@ public struct KeyboardPreferences: Codable, Equatable, Sendable {
     voiceButtonPlacement = try c.decodeIfPresent(VoiceButtonPlacement.self, forKey: .voiceButtonPlacement) ?? .toolbar
     showStyleSelector = try c.decodeIfPresent(Bool.self, forKey: .showStyleSelector) ?? true
     showClipboardButton = try c.decodeIfPresent(Bool.self, forKey: .showClipboardButton) ?? true
+    showInlinePreedit = try c.decodeIfPresent(Bool.self, forKey: .showInlinePreedit) ?? true
     longPressSpaceRecords = try c.decodeIfPresent(Bool.self, forKey: .longPressSpaceRecords) ?? false
     let decodedToggle = try c.decodeIfPresent(Bool.self, forKey: .hapticFeedback) ?? true
     let decodedStrength = try c.decodeIfPresent(HapticFeedbackStrength.self, forKey: .hapticStrength)

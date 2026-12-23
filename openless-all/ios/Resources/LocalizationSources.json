@@ -15836,6 +15836,12 @@
         "App/UI/Screens/Settings/KeyboardSettingsScreen.swift:149"
       ],
       "translationSource": "Native iOS keyboard toolbar visibility settings"
+    },
+    "在输入框中显示拼音": {
+      "callsites": [
+        "App/UI/Screens/Settings/KeyboardSettingsScreen.swift:164"
+      ],
+      "translationSource": "Native iOS keyboard preedit display setting"
     }
   },
   "infoPlistEntries": {

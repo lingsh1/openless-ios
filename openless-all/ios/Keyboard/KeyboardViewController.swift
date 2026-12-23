@@ -142,6 +142,8 @@ final class KeyboardViewController: UIInputViewController {
     chromeModel.hasFullAccess = hasFullAccess
     chromeModel.showClipboardButton = voiceCoordinator.preferences.showClipboardButton
     chromeModel.showStyleSelector = voiceCoordinator.preferences.showStyleSelector
+    chromeModel.showInlinePreedit = voiceCoordinator.preferences.showInlinePreedit
+    inputEngine.setInlinePreeditEnabled(voiceCoordinator.preferences.showInlinePreedit, proxy: textDocumentProxy)
     chromeModel.canShowClipboard = canShowClipboardButton
     voiceCoordinator.activate()
     KeyboardClickSounds.prepareForInteraction(hapticStrength: voiceCoordinator.preferences.hapticStrength)
@@ -212,6 +214,11 @@ final class KeyboardViewController: UIInputViewController {
       chromeModel.canUndoVoiceInsertion = hasUndo
     }
     _ = voiceCoordinator.tryDeliverPendingInsertionsIfNeeded()
+  }
+
+  override func selectionDidChange(_ textInput: (any UITextInput)?) {
+    super.selectionDidChange(textInput)
+    inputEngine.resumeHostCompositionCheck(proxy: textDocumentProxy)
   }
 
   override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
@@ -655,6 +662,8 @@ final class KeyboardViewController: UIInputViewController {
       self.chromeModel.voiceButtonPlacement = prefs.voiceButtonPlacement
       self.chromeModel.showStyleSelector = prefs.showStyleSelector
       self.chromeModel.showClipboardButton = prefs.showClipboardButton
+      self.chromeModel.showInlinePreedit = prefs.showInlinePreedit
+      self.inputEngine.setInlinePreeditEnabled(prefs.showInlinePreedit, proxy: self.textDocumentProxy)
       self.chromeModel.canShowClipboard = self.canShowClipboardButton
       if !prefs.showClipboardButton && self.isClipboardVisible {
         self.closeClipboardPanel()
@@ -1149,6 +1158,8 @@ final class KeyboardViewController: UIInputViewController {
       chromeModel.voiceButtonPlacement = prefs.voiceButtonPlacement
       chromeModel.showStyleSelector = prefs.showStyleSelector
       chromeModel.showClipboardButton = prefs.showClipboardButton
+      chromeModel.showInlinePreedit = prefs.showInlinePreedit
+      inputEngine.setInlinePreeditEnabled(prefs.showInlinePreedit, proxy: textDocumentProxy)
       keyboardView?.spaceHoldUsesRecording = prefs.longPressSpaceRecords
         || prefs.voiceButtonPlacement == .spaceLongPress
     }
@@ -1339,6 +1350,7 @@ extension KeyboardViewController: GiellaKeyboardViewDelegate {
 
   func didMoveCursor(_ movement: Int) {
     guard movement != 0 else { return }
+    if inputEngine.moveCompositionCursor(by: movement, proxy: textDocumentProxy) { return }
     textDocumentProxy.adjustTextPosition(byCharacterOffset: movement)
   }
 

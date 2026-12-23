@@ -156,6 +156,20 @@ struct KeyboardSettingsScreen: View {
             .foregroundStyle(AppDesign.ink)
             .padding(.horizontal, 16)
             .frame(minHeight: 52)
+
+            FlatRowDivider()
+
+            Toggle(
+              "在输入框中显示拼音",
+              isOn: Binding(
+                get: { voice.preferences.showInlinePreedit },
+                set: { next in voice.updatePreferences { $0.showInlinePreedit = next } }
+              )
+            )
+            .font(.body)
+            .foregroundStyle(AppDesign.ink)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 52)
           }
         }
 
