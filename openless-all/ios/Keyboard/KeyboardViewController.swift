@@ -140,6 +140,8 @@ final class KeyboardViewController: UIInputViewController {
 
   private func activateKeyboard() {
     chromeModel.hasFullAccess = hasFullAccess
+    chromeModel.showClipboardButton = voiceCoordinator.preferences.showClipboardButton
+    chromeModel.showStyleSelector = voiceCoordinator.preferences.showStyleSelector
     chromeModel.canShowClipboard = canShowClipboardButton
     voiceCoordinator.activate()
     KeyboardClickSounds.prepareForInteraction(hapticStrength: voiceCoordinator.preferences.hapticStrength)
@@ -651,6 +653,12 @@ final class KeyboardViewController: UIInputViewController {
       guard let self else { return }
       self.inputEngine.preferences = prefs
       self.chromeModel.voiceButtonPlacement = prefs.voiceButtonPlacement
+      self.chromeModel.showStyleSelector = prefs.showStyleSelector
+      self.chromeModel.showClipboardButton = prefs.showClipboardButton
+      self.chromeModel.canShowClipboard = self.canShowClipboardButton
+      if !prefs.showClipboardButton && self.isClipboardVisible {
+        self.closeClipboardPanel()
+      }
       self.keyboardView?.spaceHoldUsesRecording = prefs.longPressSpaceRecords
         || prefs.voiceButtonPlacement == .spaceLongPress
       self.refreshKeyboardDefinition()
@@ -1061,7 +1069,8 @@ final class KeyboardViewController: UIInputViewController {
   }
 
   private var canShowClipboardButton: Bool {
-    hasFullAccess && textDocumentProxy.isSecureTextEntry != true
+    voiceCoordinator.preferences.showClipboardButton
+      && hasFullAccess && textDocumentProxy.isSecureTextEntry != true
   }
 
   private func buildKeyboardLayout() -> KeyboardLayoutDefinition {
@@ -1138,6 +1147,8 @@ final class KeyboardViewController: UIInputViewController {
     if let prefs = try? mailbox.preferences() {
       inputEngine.preferences = prefs
       chromeModel.voiceButtonPlacement = prefs.voiceButtonPlacement
+      chromeModel.showStyleSelector = prefs.showStyleSelector
+      chromeModel.showClipboardButton = prefs.showClipboardButton
       keyboardView?.spaceHoldUsesRecording = prefs.longPressSpaceRecords
         || prefs.voiceButtonPlacement == .spaceLongPress
     }

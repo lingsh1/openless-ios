@@ -15,6 +15,8 @@ struct DictusKeyboardPreviewCard: View {
 
   let heightScale: KeyboardHeightScale
   let voiceButtonPlacement: VoiceButtonPlacement
+  var showStyleSelector: Bool = true
+  var showClipboardButton: Bool = true
   let longPressSpaceRecords: Bool
   var language: KeyboardLanguage = .chinese
   var activeStyleTitle: String = "轻度润色"
@@ -103,6 +105,8 @@ struct DictusKeyboardPreviewCard: View {
     }
     .animation(AppDesign.Motion.resolve(AppDesign.Motion.quickSpring, reduceMotion: reduceMotion), value: heightScale)
     .animation(AppDesign.Motion.resolve(AppDesign.Motion.quickSpring, reduceMotion: reduceMotion), value: voiceButtonPlacement)
+    .animation(AppDesign.Motion.resolve(AppDesign.Motion.quickSpring, reduceMotion: reduceMotion), value: showStyleSelector)
+    .animation(AppDesign.Motion.resolve(AppDesign.Motion.quickSpring, reduceMotion: reduceMotion), value: showClipboardButton)
     .animation(AppDesign.Motion.resolve(AppDesign.Motion.quickSpring, reduceMotion: reduceMotion), value: longPressSpaceRecords)
     .animation(AppDesign.Motion.resolve(AppDesign.Motion.quickSpring, reduceMotion: reduceMotion), value: language)
     .accessibilityElement(children: .ignore)
@@ -114,50 +118,56 @@ struct DictusKeyboardPreviewCard: View {
   private var toolbarStrip: some View {
     HStack(spacing: isActualSize ? 6 : 8) {
       if isActualSize {
-        Image(systemName: "doc.on.clipboard")
-          .font(.system(size: 15, weight: .medium))
-          .foregroundStyle(Color(uiColor: themeColors.text))
-          .frame(width: 36, height: 36)
-          .background(Capsule().fill(Color(uiColor: themeColors.regularKey)))
+        if showClipboardButton {
+          Image(systemName: "doc.on.clipboard")
+            .font(.system(size: 15, weight: .medium))
+            .foregroundStyle(Color(uiColor: themeColors.text))
+            .frame(width: 36, height: 36)
+            .background(Capsule().fill(Color(uiColor: themeColors.regularKey)))
+        }
 
         Spacer(minLength: 4)
 
-        HStack(spacing: 5) {
-          Image(systemName: "sparkles")
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(.secondary)
-          Text(activeStyleTitle)
-            .font(.system(size: 13, weight: .medium))
-            .foregroundStyle(Color(uiColor: themeColors.text))
-            .lineLimit(1)
-          Image(systemName: "chevron.up.chevron.down")
-            .font(.system(size: 9, weight: .semibold))
-            .foregroundStyle(.secondary)
+        if showStyleSelector {
+          HStack(spacing: 5) {
+            Image(systemName: "sparkles")
+              .font(.system(size: 12, weight: .semibold))
+              .foregroundStyle(.secondary)
+            Text(activeStyleTitle)
+              .font(.system(size: 13, weight: .medium))
+              .foregroundStyle(Color(uiColor: themeColors.text))
+              .lineLimit(1)
+            Image(systemName: "chevron.up.chevron.down")
+              .font(.system(size: 9, weight: .semibold))
+              .foregroundStyle(.secondary)
+          }
+          .padding(.horizontal, 11)
+          .frame(height: 36)
+          .background(Capsule().fill(Color(uiColor: themeColors.regularKey)))
         }
-        .padding(.horizontal, 11)
-        .frame(height: 36)
-        .background(Capsule().fill(Color(uiColor: themeColors.regularKey)))
 
         if voiceButtonPlacement == .toolbar {
           previewVoiceCapsule(width: 56, height: 36, iconSize: 16)
         }
       } else {
-        HStack(spacing: 5) {
-          KubaiLineIcon(.sparkles, size: 12, strokeWidth: 2.0)
-            .foregroundStyle(KeyboardThemeColors.voicePrimaryColor)
-          Text(activeStyleTitle)
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(Color(uiColor: themeColors.text))
-            .lineLimit(1)
-        }
-        .padding(.horizontal, 10)
-        .frame(height: 28)
-        .background(Capsule().fill(Color(uiColor: themeColors.regularKey)))
+        if showStyleSelector {
+          HStack(spacing: 5) {
+            KubaiLineIcon(.sparkles, size: 12, strokeWidth: 2.0)
+              .foregroundStyle(KeyboardThemeColors.voicePrimaryColor)
+            Text(activeStyleTitle)
+              .font(.system(size: 12, weight: .semibold))
+              .foregroundStyle(Color(uiColor: themeColors.text))
+              .lineLimit(1)
+          }
+          .padding(.horizontal, 10)
+          .frame(height: 28)
+          .background(Capsule().fill(Color(uiColor: themeColors.regularKey)))
 
-        KubaiLineIcon(.translate, size: 13, strokeWidth: 1.9)
-          .foregroundStyle(AppDesign.inkSecondary)
-          .frame(width: 28, height: 28)
-          .background(Circle().fill(Color(uiColor: themeColors.regularKey)))
+          KubaiLineIcon(.translate, size: 13, strokeWidth: 1.9)
+            .foregroundStyle(AppDesign.inkSecondary)
+            .frame(width: 28, height: 28)
+            .background(Circle().fill(Color(uiColor: themeColors.regularKey)))
+        }
 
         Spacer(minLength: 4)
 

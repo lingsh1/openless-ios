@@ -57,6 +57,8 @@ final class KeyboardChromeModel: ObservableObject {
   @Published var statusBanner: String?
 
   @Published var canShowClipboard: Bool = false
+  @Published var showClipboardButton: Bool = true
+  @Published var showStyleSelector: Bool = true
   @Published var canUndoVoiceInsertion: Bool = false
   @Published var voiceButtonPlacement: VoiceButtonPlacement = .toolbar
   @Published var hasFullAccess: Bool = false
@@ -312,22 +314,24 @@ struct DictusToolbarView: View {
   private var idleToolbar: some View {
     DictusGlassGroup(spacing: 8) {
       HStack(spacing: 4) {
-        // Reserve fixed 48pt leading slot so password-field clipboard hiding never shifts neighbors.
-        Button(action: model.onOpenClipboard) {
-          Image(systemName: "doc.on.clipboard")
-            .font(.system(size: 15, weight: .medium))
-            .foregroundStyle(.primary)
-            .frame(width: 36, height: 36)
-            .dictusGlassCapsule()
-            .frame(minWidth: 48, minHeight: KeyPlaneGeometry.toolbarHeight)
-            .contentShape(Rectangle())
+        if model.showClipboardButton {
+          // Reserve fixed 48pt leading slot so password-field clipboard hiding never shifts neighbors.
+          Button(action: model.onOpenClipboard) {
+            Image(systemName: "doc.on.clipboard")
+              .font(.system(size: 15, weight: .medium))
+              .foregroundStyle(.primary)
+              .frame(width: 36, height: 36)
+              .dictusGlassCapsule()
+              .frame(minWidth: 48, minHeight: KeyPlaneGeometry.toolbarHeight)
+              .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
+          .opacity(model.canShowClipboard ? 1 : 0)
+          .allowsHitTesting(model.canShowClipboard)
+          .accessibilityHidden(!model.canShowClipboard)
+          .accessibilityLabel(Text(verbatim: model.localizer.text("剪贴板历史")))
+          .accessibilityIdentifier("keyboardClipboardButton")
         }
-        .buttonStyle(.plain)
-        .opacity(model.canShowClipboard ? 1 : 0)
-        .allowsHitTesting(model.canShowClipboard)
-        .accessibilityHidden(!model.canShowClipboard)
-        .accessibilityLabel(Text(verbatim: model.localizer.text("剪贴板历史")))
-        .accessibilityIdentifier("keyboardClipboardButton")
 
         if model.canUndoVoiceInsertion {
           Button(action: model.onUndoVoiceInsertion) {
@@ -353,7 +357,9 @@ struct DictusToolbarView: View {
 
         Spacer(minLength: 4)
 
-        modeMenuCapsule
+        if model.showsModeMenu {
+          modeMenuCapsule
+        }
 
         if model.voiceButtonPlacement == .toolbar {
           DictusVoiceCapsuleButton(
@@ -393,6 +399,14 @@ struct DictusToolbarView: View {
     .padding(.horizontal, 4)
   }
 
+  private var hasTranslationOptions: Bool {
+    model.capabilities.canTranslate && !model.capabilities.translationTargets.isEmpty
+  }
+
+  private var showsModeMenu: Bool {
+    model.showStyleSelector || hasTranslationOptions
+  }
+
   private var translationSymbolName: String {
     if #available(iOS 18.0, *) {
       return "translate"
@@ -402,23 +416,25 @@ struct DictusToolbarView: View {
 
   private var modeMenuCapsule: some View {
     Menu {
-      Section(model.localizer.text("润色风格")) {
-        ForEach(model.capabilities.availableStyles) { style in
-          let title = style.id == "builtin.raw" || style.title == "Raw"
-            ? model.localizer.text("原文")
-            : style.title
-          let isSelected = model.activeMode == .dictation && model.activeStyleID == style.id
-          Button {
-            model.onSelectStyle(style.id)
-          } label: {
-            if isSelected {
-              if #available(iOS 26.0, *) {
-                Text(verbatim: "\(title)  ✓")
+      if model.showStyleSelector {
+        Section(model.localizer.text("润色风格")) {
+          ForEach(model.capabilities.availableStyles) { style in
+            let title = style.id == "builtin.raw" || style.title == "Raw"
+              ? model.localizer.text("原文")
+              : style.title
+            let isSelected = model.activeMode == .dictation && model.activeStyleID == style.id
+            Button {
+              model.onSelectStyle(style.id)
+            } label: {
+              if isSelected {
+                if #available(iOS 26.0, *) {
+                  Text(verbatim: "\(title)  ✓")
+                } else {
+                  Label(title, systemImage: "checkmark")
+                }
               } else {
-                Label(title, systemImage: "checkmark")
+                Text(verbatim: title)
               }
-            } else {
-              Text(verbatim: title)
             }
           }
         }
@@ -456,10 +472,11 @@ struct DictusToolbarView: View {
       }
     } label: {
       HStack(spacing: 5) {
-        Image(systemName: model.activeMode == .translation ? translationSymbolName : "sparkles")
+        Image(systemName: model.activeMode == .translation || !model.showStyleSelector
+          ? translationSymbolName : "sparkles")
           .font(.system(size: 12, weight: .semibold))
           .foregroundStyle(
-            model.activeMode == .translation
+            model.activeMode == .translation || !model.showStyleSelector
               ? KeyboardThemeColors.voicePrimaryColor
               : .secondary
           )
@@ -493,6 +510,9 @@ struct DictusToolbarView: View {
         for: model.selectedTranslationTarget,
         language: model.localizer.language
       )
+    }
+    if !model.showStyleSelector {
+      return model.localizer.text("翻译")
     }
     if model.activeStyleID == "builtin.raw" {
       return model.localizer.text("原样")

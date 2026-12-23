@@ -69,7 +69,6 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
   var isSuspended: Bool { pipController?.isPictureInPictureSuspended == true }
   var isRecovering: Bool {
     isArmed && (startTimeoutTask != nil || startRetryTask != nil || recoveryTask != nil
-      || pendingLegacyRetry || legacyRetryTask != nil
       || (manualStartRequested && !isConfirmedActive && !didConfirmStart))
   }
   var isReady: Bool {
@@ -103,11 +102,9 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
       + "controlsStyle=\(controlsStyleValue.map(String.init) ?? "unavailable"), "
       + "content=\(contentSizeDescription), "
       + "coexistence=\(coexistenceApplied), confirmed=\(didConfirmStart), "
-      + "retryLegacy=\(didRetryLegacyPiPStart), "
       + "\(coexistence.diagnosticReport), error=\(lastError ?? "none"))"
   }
 
-  private static let compactPiPSize = CGSize(width: 300, height: 44)
   private static let hiddenPiPSize = CGSize(width: 300, height: 0.1)
   private var pipController: AVPictureInPictureController?
   private var videoCallController: AVPictureInPictureVideoCallViewController?
@@ -126,7 +123,6 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
   private var explicitStop = false
   private var manualStartRequested = false
   private var starting = false
-  private var useCompactStartupSize = false
   private var protectedDataUnavailable = false
   private var lockRecovery = PiPLockRecovery()
   private var inForeground = UIApplication.shared.applicationState == .active
@@ -135,9 +131,6 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
   private var generation = UUID()
   private var lastSourceReadyState: Bool?
   private var didConfirmStart = false
-  private var didRetryLegacyPiPStart = false
-  private var pendingLegacyRetry = false
-  private var legacyRetryTask: Task<Void, Never>?
 
   override convenience init() {
     #if OPENLESS_APPSTORE
@@ -175,7 +168,7 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
       let hadController = self.pipController != nil
       let hasController = self.makeControllerIfNeeded()
       let created = !hadController && hasController
-      if created && !self.starting && !self.isConfirmedActive && !self.pendingLegacyRetry,
+      if created && !self.starting && !self.isConfirmedActive,
         self.manualStartRequested || (self.needsReestablish && self.inForeground) {
         self.manualStartRequested = true
         self.beginStartupAttemptIfNeeded()
@@ -211,9 +204,6 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
       ]
     )
     self.defaultHidden = defaultHidden
-    if !isConfirmedActive && !starting && !pendingLegacyRetry {
-      didRetryLegacyPiPStart = false
-    }
     if isArmed {
       updateMountState()
       makeControllerIfNeeded()
@@ -256,7 +246,7 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
       VoiceDiagnostics.record("pip_start_skipped", fields: ["reason": "state_guard"])
       return
     }
-    guard !starting, !pendingLegacyRetry else {
+    guard !starting else {
       VoiceDiagnostics.record("pip_start_skipped", fields: ["reason": "already_starting"])
       return
     }
@@ -277,7 +267,6 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
       recoveryAttemptsRemaining = 2
       needsReestablish = false
     }
-    didRetryLegacyPiPStart = false
     lastError = nil
     manualStartRequested = true
     guard makeControllerIfNeeded() else {
@@ -297,7 +286,7 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
   }
 
   private func beginStartupAttemptIfNeeded() {
-    guard isArmed, manualStartRequested, !starting, !pendingLegacyRetry,
+    guard isArmed, manualStartRequested, !starting,
       !isConfirmedActive, pipController != nil else { return }
     prepareForPiPStart()
     beginStartupBackgroundTask()
@@ -325,7 +314,6 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
     isArmed = false
     didRefreshOnBackground = false
     needsReestablish = false
-    didRetryLegacyPiPStart = false
     lockRecovery.reset()
     recoveryTask?.cancel()
     recoveryTask = nil
@@ -598,7 +586,7 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
 
   /// Flushes the source and VideoCall content layout before AVKit snapshots them for PiP.
   private func prepareForPiPStart() {
-    applyPiPContentSize(useCompactStartupSize ? Self.compactPiPSize : Self.hiddenPiPSize)
+    applyPiPContentSize(Self.hiddenPiPSize)
     sourceView.setNeedsLayout()
     sourceView.layoutIfNeeded()
     if let superview = sourceView.superview {
@@ -622,10 +610,6 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
         VoiceDiagnostics.record("pip_start_timeout", fields: ["summary": self.diagnosticSummary])
         self.lastError = "picture_in_picture_start_timeout"
         self.needsReestablish = true
-        if self.retryLegacyPiPStartIfNeeded(reason: "timeout") {
-          self.onStateChanged?()
-          return
-        }
         if self.starting {
           self.disposeController(stop: true)
         } else {
@@ -752,12 +736,8 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
     startRetryTask = nil
     startTimeoutTask?.cancel()
     startTimeoutTask = nil
-    legacyRetryTask?.cancel()
-    legacyRetryTask = nil
-    pendingLegacyRetry = false
     starting = false
     manualStartRequested = false
-    useCompactStartupSize = false
   }
 
   private func disposeController(stop: Bool) {
@@ -785,9 +765,7 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
 
   private func started() {
     clearStartup()
-    useCompactStartupSize = false
     didConfirmStart = true
-    didRetryLegacyPiPStart = false
     recoveryTask?.cancel()
     recoveryTask = nil
     endStartupBackgroundTask()
@@ -862,51 +840,11 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
     UIApplication.shared.endBackgroundTask(id)
   }
 
-  /// One iOS 15 compatibility retry after AVKit rejects a start: re-assert compact 44pt
-  /// geometry/layout and request a fresh start 0.2s later on the same controller.
-  private func retryLegacyPiPStartIfNeeded(reason: String) -> Bool {
-    guard isArmed, !explicitStop, !didRetryLegacyPiPStart, pipController != nil else { return false }
-    didRetryLegacyPiPStart = true
-    pendingLegacyRetry = true
-    startRetryTask?.cancel()
-    startRetryTask = nil
-    startTimeoutTask?.cancel()
-    startTimeoutTask = nil
-    recoveryTask?.cancel()
-    recoveryTask = nil
-    legacyRetryTask?.cancel()
-    let token = generation
-    VoiceDiagnostics.record(
-      "pip_legacy_retry_scheduled",
-      fields: ["reason": reason, "summary": diagnosticSummary]
-    )
-    legacyRetryTask = Task { @MainActor [weak self] in
-      do { try await Task.sleep(nanoseconds: 200_000_000) } catch { return }
-      guard !Task.isCancelled, let self, self.generation == token else { return }
-      self.legacyRetryTask = nil
-      self.pendingLegacyRetry = false
-      guard self.isArmed, let controller = self.pipController else {
-        self.onStateChanged?()
-        return
-      }
-      self.useCompactStartupSize = true
-      self.prepareForPiPStart()
-      controller.requiresLinearPlayback = true
-      controller.canStartPictureInPictureAutomaticallyFromInline = true
-      self.didConfirmStart = false
-      self.starting = false
-      self.manualStartRequested = true
-      self.beginStartupAttemptIfNeeded()
-      self.onStateChanged?()
-    }
-    return true
-  }
-
-  private func stopped(_ identity: ObjectIdentifier, error: String? = nil, allowLegacyRetry: Bool = false) {
+  private func stopped(_ identity: ObjectIdentifier, error: String? = nil) {
     guard matchesController(identity) else { return }
     VoiceDiagnostics.record(
       "pip_stopped",
-      fields: ["error": error ?? "none", "allowRetry": String(allowLegacyRetry), "summary": diagnosticSummary]
+      fields: ["error": error ?? "none", "summary": diagnosticSummary]
     )
     if isArmed && !explicitStop {
       needsReestablish = true
@@ -916,28 +854,6 @@ final class PiPKeepAliveController: NSObject, ObservableObject {
       lockRecovery.didStop(generation: generation)
     }
     lastError = error ?? "picture_in_picture_stopped"
-    if pendingLegacyRetry || legacyRetryTask != nil {
-      // AVKit emits failedToStart twice and may also emit didStop; keep the same controller
-      // alive until the single scheduled legacy retry runs.
-      didConfirmStart = false
-      starting = false
-      manualStartRequested = false
-      onStateChanged?()
-      return
-    }
-    if !allowLegacyRetry, didRetryLegacyPiPStart, !didConfirmStart {
-      // A didStop for the rejected start can arrive after the legacy retry has already
-      // been consumed or requested; let the retry report its own outcome instead.
-      return
-    }
-    if allowLegacyRetry, retryLegacyPiPStartIfNeeded(reason: error ?? "failed") {
-      didConfirmStart = false
-      starting = false
-      manualStartRequested = false
-      NSLog("OPENLESS_PIP_STOPPED %@", diagnosticSummary)
-      onStateChanged?()
-      return
-    }
     disposeController(stop: false)
     scheduleRecovery()
     NSLog("OPENLESS_PIP_STOPPED %@", diagnosticSummary)
@@ -981,7 +897,7 @@ extension PiPKeepAliveController: AVPictureInPictureControllerDelegate {
       ]
     )
     Task { @MainActor [weak self] in
-      self?.stopped(identity, error: message, allowLegacyRetry: true)
+      self?.stopped(identity, error: message)
     }
   }
 

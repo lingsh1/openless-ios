@@ -2466,3 +2466,6 @@
 "暂无诊断日志" = "No diagnostics log yet";
 "诊断日志已复制" = "Diagnostics log copied";
 "诊断日志已清空" = "Diagnostics log cleared";
+"工具栏" = "Toolbar";
+"显示风格选择" = "Show style selector";
+"显示剪贴板按钮" = "Show clipboard button";

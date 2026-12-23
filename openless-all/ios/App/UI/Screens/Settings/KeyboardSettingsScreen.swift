@@ -59,6 +59,8 @@ struct KeyboardSettingsScreen: View {
           DictusKeyboardPreviewCard(
             heightScale: voice.preferences.heightScale,
             voiceButtonPlacement: voice.preferences.voiceButtonPlacement,
+            showStyleSelector: voice.preferences.showStyleSelector,
+            showClipboardButton: voice.preferences.showClipboardButton,
             longPressSpaceRecords: voice.preferences.longPressSpaceRecords,
             language: voice.preferences.language,
             activeStyleTitle: activeStyleTitle,
@@ -122,6 +124,38 @@ struct KeyboardSettingsScreen: View {
               }
             }
             .padding(16)
+          }
+        }
+
+        // Toolbar visibility toggles
+        VStack(alignment: .leading, spacing: 0) {
+          FlatSectionHeader(title: "工具栏")
+          FlatGroupContainer {
+            Toggle(
+              "显示风格选择",
+              isOn: Binding(
+                get: { voice.preferences.showStyleSelector },
+                set: { next in voice.updatePreferences { $0.showStyleSelector = next } }
+              )
+            )
+            .font(.body)
+            .foregroundStyle(AppDesign.ink)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 52)
+
+            FlatRowDivider()
+
+            Toggle(
+              "显示剪贴板按钮",
+              isOn: Binding(
+                get: { voice.preferences.showClipboardButton },
+                set: { next in voice.updatePreferences { $0.showClipboardButton = next } }
+              )
+            )
+            .font(.body)
+            .foregroundStyle(AppDesign.ink)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 52)
           }
         }
 

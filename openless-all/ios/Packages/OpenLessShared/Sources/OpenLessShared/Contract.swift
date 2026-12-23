@@ -270,6 +270,8 @@ public struct KeyboardPreferences: Codable, Equatable, Sendable {
   public var language: KeyboardLanguage
   public var heightScale: KeyboardHeightScale
   public var voiceButtonPlacement: VoiceButtonPlacement
+  public var showStyleSelector: Bool
+  public var showClipboardButton: Bool
   public var longPressSpaceRecords: Bool
   public var hapticFeedback: Bool {
     didSet {
@@ -305,6 +307,8 @@ public struct KeyboardPreferences: Codable, Equatable, Sendable {
     language: KeyboardLanguage = .chinese,
     heightScale: KeyboardHeightScale = .standard,
     voiceButtonPlacement: VoiceButtonPlacement = .toolbar,
+    showStyleSelector: Bool = true,
+    showClipboardButton: Bool = true,
     longPressSpaceRecords: Bool = false,
     hapticFeedback: Bool = true,
     hapticStrength: HapticFeedbackStrength? = nil,
@@ -324,6 +328,8 @@ public struct KeyboardPreferences: Codable, Equatable, Sendable {
     self.language = language
     self.heightScale = heightScale
     self.voiceButtonPlacement = voiceButtonPlacement
+    self.showStyleSelector = showStyleSelector
+    self.showClipboardButton = showClipboardButton
     self.longPressSpaceRecords = longPressSpaceRecords
     let resolvedStrength = hapticStrength ?? (hapticFeedback ? .medium : .off)
     self.hapticStrength = resolvedStrength
@@ -342,7 +348,8 @@ public struct KeyboardPreferences: Codable, Equatable, Sendable {
   }
 
   private enum CodingKeys: String, CodingKey {
-    case version, language, heightScale, voiceButtonPlacement, longPressSpaceRecords
+    case version, language, heightScale, voiceButtonPlacement, showStyleSelector, showClipboardButton
+    case longPressSpaceRecords
     case hapticFeedback, hapticStrength, keyClickSound, autoCapitalization, smartPunctuation
     case englishPredictions, fuzzyPinyin, captureStrategy, preferredLocalEngine
     case preferredSpeechLocale, chineseScriptPreference, pipAutoKeepAlive, noiseReductionEnabled
@@ -354,6 +361,8 @@ public struct KeyboardPreferences: Codable, Equatable, Sendable {
     language = try c.decodeIfPresent(KeyboardLanguage.self, forKey: .language) ?? .chinese
     heightScale = try c.decodeIfPresent(KeyboardHeightScale.self, forKey: .heightScale) ?? .standard
     voiceButtonPlacement = try c.decodeIfPresent(VoiceButtonPlacement.self, forKey: .voiceButtonPlacement) ?? .toolbar
+    showStyleSelector = try c.decodeIfPresent(Bool.self, forKey: .showStyleSelector) ?? true
+    showClipboardButton = try c.decodeIfPresent(Bool.self, forKey: .showClipboardButton) ?? true
     longPressSpaceRecords = try c.decodeIfPresent(Bool.self, forKey: .longPressSpaceRecords) ?? false
     let decodedToggle = try c.decodeIfPresent(Bool.self, forKey: .hapticFeedback) ?? true
     let decodedStrength = try c.decodeIfPresent(HapticFeedbackStrength.self, forKey: .hapticStrength)

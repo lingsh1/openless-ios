@@ -15818,6 +15818,24 @@
         "App/UI/Screens/Settings/VoiceSettingsScreen.swift:662"
       ],
       "translationSource": "Native iOS PiP voice diagnostics"
+    },
+    "工具栏": {
+      "callsites": [
+        "App/UI/Screens/Settings/KeyboardSettingsScreen.swift:132"
+      ],
+      "translationSource": "Native iOS keyboard toolbar visibility settings"
+    },
+    "显示风格选择": {
+      "callsites": [
+        "App/UI/Screens/Settings/KeyboardSettingsScreen.swift:135"
+      ],
+      "translationSource": "Native iOS keyboard toolbar visibility settings"
+    },
+    "显示剪贴板按钮": {
+      "callsites": [
+        "App/UI/Screens/Settings/KeyboardSettingsScreen.swift:149"
+      ],
+      "translationSource": "Native iOS keyboard toolbar visibility settings"
     }
   },
   "infoPlistEntries": {
