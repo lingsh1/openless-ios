@@ -219,18 +219,6 @@ struct DictusToolbarView: View {
 
   private var candidateStrip: some View {
     HStack(spacing: 4) {
-      if !model.preedit.isEmpty {
-        Text(verbatim: model.preedit)
-          .font(.system(size: 13, weight: .medium))
-          .foregroundStyle(KeyboardThemeColors.voicePrimaryColor)
-          .lineLimit(1)
-          .truncationMode(.head)
-          .frame(width: 38, alignment: .center)
-          .padding(.horizontal, 6)
-          .frame(height: 28)
-          .dictusGlassCapsule()
-      }
-
       ScrollViewReader { scrollProxy in
         ScrollView(.horizontal, showsIndicators: false) {
           LazyHStack(spacing: 0) {
@@ -357,7 +345,7 @@ struct DictusToolbarView: View {
 
         Spacer(minLength: 4)
 
-        if model.showsModeMenu {
+        if showsModeMenu {
           modeMenuCapsule
         }
 

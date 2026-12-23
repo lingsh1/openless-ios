@@ -170,7 +170,7 @@ final class KeyboardViewController: UIInputViewController {
     hideTranslationArc()
     closeClipboardPanel(animated: false)
     unmountClipboardHost()
-    inputEngine.clearComposition()
+    inputEngine.clearComposition(proxy: textDocumentProxy)
     setCandidateDrawerVisible(false, animated: false)
     unmountCandidateDrawerHost()
     webViewCapture.teardown()
@@ -843,7 +843,7 @@ final class KeyboardViewController: UIInputViewController {
   private func openClipboardPanel() {
     guard canShowClipboardButton else { return }
     keyboardView?.cancelActiveInteractions()
-    inputEngine.clearComposition()
+    inputEngine.clearComposition(proxy: textDocumentProxy)
     clipboardModel.reset()
 
     clipboardGeneration &+= 1
