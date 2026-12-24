@@ -3,6 +3,13 @@
 </p>
 
 <h1 align="center">OpenLess</h1>
+<p align="center">
+  <strong>iOS 15 兼容分支</strong><br/>
+  本仓库基于 <a href="https://github.com/Open-Less/openless">OpenLess 原项目</a>，提供 iOS 15.0 兼容版本。保留原有语音识别、模型服务与联网能力。风格选择和剪贴板按钮可分别显示或隐藏；拼音可选择显示在输入框中，或保留在键盘候选栏中。iOS 安装包见 <a href="https://github.com/lingsh1/openless-ios/releases">Releases</a>。TrollStore 版本已在 iOS 15.4.1 上完成安装验证。
+  <br/><br/>
+  <strong>iOS 15 Compatibility Fork</strong><br/>
+  This repository is an iOS 15.0-compatible fork of <a href="https://github.com/Open-Less/openless">OpenLess</a>. It retains the original speech recognition, model-provider, and online-service capabilities. The style selector and clipboard button can each be shown or hidden; pinyin can appear in the input field or remain in the keyboard candidate bar. iOS packages are available under <a href="https://github.com/lingsh1/openless-ios/releases">Releases</a>. The TrollStore package has been installed and tested on iOS 15.4.1.
+</p>
 
 <p align="center">
   <strong>全平台开源 AI 语音输入工具 — 支持 macOS、Windows、Linux、Android、iOS 与 HarmonyOS</strong>
@@ -39,7 +46,7 @@
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%2B-0078d4?style=flat-square&logo=windows&logoColor=white" />
   <img alt="Linux" src="https://img.shields.io/badge/Linux-支持-fcc624?style=flat-square&logo=linux&logoColor=black" />
   <img alt="Android" src="https://img.shields.io/badge/Android-8%2B-3ddc84?style=flat-square&logo=android&logoColor=white" />
-  <img alt="iOS" src="https://img.shields.io/badge/iOS-16%2B-000000?style=flat-square&logo=apple&logoColor=white" />
+  <img alt="iOS" src="https://img.shields.io/badge/iOS-15%2B-000000?style=flat-square&logo=apple&logoColor=white" />
   <img alt="HarmonyOS" src="https://img.shields.io/badge/HarmonyOS-支持-0a59f7?style=flat-square" />
 </p>
 
