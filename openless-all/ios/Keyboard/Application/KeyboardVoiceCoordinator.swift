@@ -339,9 +339,7 @@ final class KeyboardVoiceCoordinator: ObservableObject {
   private func restoreHostRecordingIfNeeded() {
     guard let mailbox = mailboxProvider(),
           let intent = try? mailbox.recoverableVoiceIntent(),
-          let intent,
           let status = try? mailbox.hostStatus(),
-          let status,
           status.sessionID == intent.sessionID,
           status.isFresh(),
           status.phase == .recording
