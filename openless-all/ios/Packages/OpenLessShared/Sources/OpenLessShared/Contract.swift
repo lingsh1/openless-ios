@@ -301,6 +301,7 @@ public struct KeyboardPreferences: Codable, Equatable, Sendable {
   public var preferredSpeechLocale: String
   public var chineseScriptPreference: ChineseScriptPreference
   public var pipAutoKeepAlive: Bool
+  public var continueRecordingWhenKeyboardDismissed: Bool
   public var noiseReductionEnabled: Bool
 
   public init(
@@ -324,6 +325,7 @@ public struct KeyboardPreferences: Codable, Equatable, Sendable {
     preferredSpeechLocale: String = "auto",
     chineseScriptPreference: ChineseScriptPreference = .simplified,
     pipAutoKeepAlive: Bool = true,
+    continueRecordingWhenKeyboardDismissed: Bool = false,
     noiseReductionEnabled: Bool = true
   ) {
     self.version = version
@@ -347,6 +349,7 @@ public struct KeyboardPreferences: Codable, Equatable, Sendable {
     self.preferredSpeechLocale = preferredSpeechLocale
     self.chineseScriptPreference = chineseScriptPreference
     self.pipAutoKeepAlive = pipAutoKeepAlive
+    self.continueRecordingWhenKeyboardDismissed = continueRecordingWhenKeyboardDismissed
     self.noiseReductionEnabled = noiseReductionEnabled
   }
 
@@ -355,7 +358,8 @@ public struct KeyboardPreferences: Codable, Equatable, Sendable {
     case showInlinePreedit, longPressSpaceRecords
     case hapticFeedback, hapticStrength, keyClickSound, autoCapitalization, smartPunctuation
     case englishPredictions, fuzzyPinyin, captureStrategy, preferredLocalEngine
-    case preferredSpeechLocale, chineseScriptPreference, pipAutoKeepAlive, noiseReductionEnabled
+    case preferredSpeechLocale, chineseScriptPreference, pipAutoKeepAlive, continueRecordingWhenKeyboardDismissed
+    case noiseReductionEnabled
   }
 
   public init(from decoder: Decoder) throws {
@@ -383,6 +387,7 @@ public struct KeyboardPreferences: Codable, Equatable, Sendable {
     preferredSpeechLocale = try c.decodeIfPresent(String.self, forKey: .preferredSpeechLocale) ?? "auto"
     chineseScriptPreference = try c.decodeIfPresent(ChineseScriptPreference.self, forKey: .chineseScriptPreference) ?? .simplified
     pipAutoKeepAlive = try c.decodeIfPresent(Bool.self, forKey: .pipAutoKeepAlive) ?? true
+    continueRecordingWhenKeyboardDismissed = try c.decodeIfPresent(Bool.self, forKey: .continueRecordingWhenKeyboardDismissed) ?? false
     noiseReductionEnabled = try c.decodeIfPresent(Bool.self, forKey: .noiseReductionEnabled) ?? true
   }
 }

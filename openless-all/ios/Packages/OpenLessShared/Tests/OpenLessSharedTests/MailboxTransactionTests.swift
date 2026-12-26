@@ -17,6 +17,7 @@ struct MailboxTransactionTests {
     #expect(try mailbox.preferences().captureStrategy == .pipHostOnly)
     let olderPreferences = try JSONDecoder().decode(KeyboardPreferences.self, from: Data("{}".utf8))
     #expect(olderPreferences.captureStrategy == .pipHostOnly)
+    #expect(olderPreferences.continueRecordingWhenKeyboardDismissed == false)
 
     let target = InputTarget(documentIdentifier: "doc-1", beforeHash: "aa", afterHash: "bb")
     let intent = KeyboardVoiceIntent(mode: .translation, stylePackID: nil, targetLanguage: "English", inputTarget: target)
@@ -41,6 +42,12 @@ struct MailboxTransactionTests {
     try mailbox.writeHostStatus(status)
     #expect(try mailbox.hostStatus() == status)
 
+    try mailbox.writeRecoverableVoiceIntent(intent)
+    mailbox.close(checkpoint: false)
+    #expect(try mailbox.recoverableVoiceIntent() == intent)
+    try mailbox.clearRecoverableVoiceIntent()
+    #expect(try mailbox.recoverableVoiceIntent() == nil)
+
     let caps = KeyboardVoiceCapabilities.defaultLocal
     try mailbox.writeCapabilities(caps)
     #expect(try mailbox.capabilities() == caps)
@@ -50,6 +57,7 @@ struct MailboxTransactionTests {
     prefs.voiceButtonPlacement = .bottomRow
     prefs.preferredLocalEngine = .appleSpeechAnalyzer
     prefs.captureStrategy = .automatic
+    prefs.continueRecordingWhenKeyboardDismissed = true
     try mailbox.writePreferences(prefs)
     #expect(try mailbox.preferences() == prefs)
   }

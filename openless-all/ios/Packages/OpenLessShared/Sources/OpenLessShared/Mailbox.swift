@@ -77,6 +77,22 @@ public final class Mailbox: @unchecked Sendable {
 
   // MARK: - Typed Voice IPC & Shared State
 
+  /// Intent needed to reconnect to an active host recording after the keyboard is recreated.
+  /// Contains input metadata only, never the host document's text.
+  public static let recoverableVoiceIntentKey = "voice.recoverable-intent.v1"
+
+  public func writeRecoverableVoiceIntent(_ intent: KeyboardVoiceIntent) throws {
+    try set(intent, for: Self.recoverableVoiceIntentKey)
+  }
+
+  public func recoverableVoiceIntent() throws -> KeyboardVoiceIntent? {
+    try value(KeyboardVoiceIntent.self, for: Self.recoverableVoiceIntentKey)
+  }
+
+  public func clearRecoverableVoiceIntent() throws {
+    try remove(for: Self.recoverableVoiceIntentKey)
+  }
+
   private static let commandQueueKey = "voice.command.queue.v1"
   // Old binaries can keep reading and writing the FIFO and legacy mirror unchanged.
   private static let coldLaunchCommandsKey = "voice.command.cold-launch.v1"

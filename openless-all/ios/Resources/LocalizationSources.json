@@ -1345,6 +1345,12 @@
       ],
       "translationSource": "Native iOS v15 account/sync localization"
     },
+    "仅对画中画录音生效；重新打开键盘后，可结束录音并插入结果。": {
+      "callsites": [
+        "App/UI/Screens/Settings/VoiceSettingsScreen.swift:586"
+      ],
+      "translationSource": "Native iOS translation"
+    },
     "仅画中画": {
       "callsites": [
         "App/UI/Screens/Settings/VoiceSettingsScreen.swift"
@@ -14697,6 +14703,12 @@
         "App/UI/Screens/Home/HomeScreen.swift:94"
       ],
       "translationSource": "Native iOS App & Backend rewrite"
+    },
+    "键盘收起时继续录音": {
+      "callsites": [
+        "App/UI/Screens/Settings/VoiceSettingsScreen.swift:576"
+      ],
+      "translationSource": "Native iOS translation"
     },
     "键盘布局与反馈": {
       "callsites": [

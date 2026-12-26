@@ -194,7 +194,16 @@ final class VoiceSessionUseCase: ObservableObject {
     let noiseChanged = next.noiseReductionEnabled != preferences.noiseReductionEnabled
     let autoKeepAliveChanged = next.pipAutoKeepAlive != preferences.pipAutoKeepAlive
     let captureChanged = next.captureStrategy != preferences.captureStrategy
+    let stopDismissedCapture = preferences.continueRecordingWhenKeyboardDismissed
+      && !next.continueRecordingWhenKeyboardDismissed
+      && (phase == .recording || phase == .preparing)
     preferences = next
+    if stopDismissedCapture {
+      Task { @MainActor [weak self] in
+        guard let self, !self.preferences.continueRecordingWhenKeyboardDismissed else { return }
+        await self.cancelSession()
+      }
+    }
     if scriptChanged {
       speech.setChineseScriptPreference(next.chineseScriptPreference)
     }

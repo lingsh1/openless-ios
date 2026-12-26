@@ -205,6 +205,9 @@ final class KeyboardVoiceCoordinator: ObservableObject {
       try? mailbox.recoverUncertainInsertions()
     }
     refreshSharedState()
+    if activeIntent == nil, preferences.continueRecordingWhenKeyboardDismissed {
+      restoreHostRecordingIfNeeded()
+    }
     startObservingDarwinNotifications()
     if phase.isBusy, let expectedSession = activeIntent?.sessionID {
       startHostStatusSyncLoop()
@@ -223,7 +226,9 @@ final class KeyboardVoiceCoordinator: ObservableObject {
     isSuspended = true
     stopObservingDarwinNotifications()
     stopTimers()
-    if activeChannel == .none && phase == .preparing {
+    if activeChannel == .pipHost, preferences.continueRecordingWhenKeyboardDismissed, phase == .recording {
+      // PiP host owns the microphone; stopping extension polling must not cancel it.
+    } else if activeChannel == .none && phase == .preparing {
       resetVoiceState(to: .idle)
     } else if activeChannel == .webView {
       abandonWebViewCapture()
@@ -238,9 +243,10 @@ final class KeyboardVoiceCoordinator: ObservableObject {
     case .webView:
       abandonWebViewCapture()
     case .pipHost:
-      // Keyboard disappeared while Host App was holding the microphone: immediately cancel
-      // the active recording so the mic is released and next keyboard open never jumps to Host.
-      if phase == .recording || phase == .preparing, let intent = activeIntent {
+      let preserve = preferences.continueRecordingWhenKeyboardDismissed && phase == .recording
+      // An explicit opt-in keeps host-owned capture alive across keyboard dismissal. Preparation
+      // still cancels because a not-yet-started session has no confirmed microphone ownership.
+      if !preserve, phase == .recording || phase == .preparing, let intent = activeIntent {
         if let mailbox = mailboxProvider() {
           let cancelCmd = VoiceIPCCommand(action: .cancel, intent: intent)
           try? mailbox.writeCommand(cancelCmd)
@@ -300,7 +306,16 @@ final class KeyboardVoiceCoordinator: ObservableObject {
     guard !isSuspended, let mailbox = mailboxProvider() else { return }
     if let loadedPreferences = try? mailbox.preferences() {
       if loadedPreferences != preferences {
+        let cancelDismissedCapture = preferences.continueRecordingWhenKeyboardDismissed
+          && !loadedPreferences.continueRecordingWhenKeyboardDismissed
         preferences = loadedPreferences
+        if cancelDismissedCapture, isSuspended,
+           let intent = activeIntent, activeChannel == .pipHost
+        {
+          try? mailbox.writeCommand(VoiceIPCCommand(action: .cancel, intent: intent))
+          postDarwin(.voiceCommand)
+          resetVoiceState(to: .idle)
+        }
         onPreferencesChanged?(loadedPreferences)
       }
     }
@@ -319,6 +334,25 @@ final class KeyboardVoiceCoordinator: ObservableObject {
       return shm
     }
     return try? mailboxProvider()?.hostStatus()
+  }
+
+  private func restoreHostRecordingIfNeeded() {
+    guard let mailbox = mailboxProvider(),
+          let intent = try? mailbox.recoverableVoiceIntent(),
+          let intent,
+          let status = try? mailbox.hostStatus(),
+          let status,
+          status.sessionID == intent.sessionID,
+          status.isFresh(),
+          status.phase == .recording
+    else { return }
+    activeIntent = intent
+    activeChannel = .pipHost
+    activeMode = intent.mode
+    if let target = intent.targetLanguage {
+      selectedTranslationTarget = target
+    }
+    reconcileHostStatus(status)
   }
 
   func updateInputLanguage(_ language: KeyboardLanguage) {
@@ -436,6 +470,9 @@ final class KeyboardVoiceCoordinator: ObservableObject {
     }
 
     let inputTarget = contextProvider.currentInputTarget(includeHostBundle: true)
+    if !preferences.continueRecordingWhenKeyboardDismissed {
+      try? mailbox.clearRecoverableVoiceIntent()
+    }
     let intent = KeyboardVoiceIntent(
       sessionID: UUID(),
       mode: resolvedMode,
@@ -989,6 +1026,9 @@ final class KeyboardVoiceCoordinator: ObservableObject {
     let command = VoiceIPCCommand(action: .startPiP, intent: intent)
     do {
       try mailbox.writeCommand(command)
+      if preferences.continueRecordingWhenKeyboardDismissed {
+        try mailbox.writeRecoverableVoiceIntent(intent)
+      }
       postDarwin(.voiceCommand)
     } catch {
       failVoice("无法通知主应用开始录音")
@@ -1226,6 +1266,7 @@ final class KeyboardVoiceCoordinator: ObservableObject {
         }
       }
     case .recording:
+      guard status.isFresh() else { return }
       if phase == .preparing || phase == .recording {
         if phase != .recording {
           timeoutTask?.cancel()
@@ -1406,6 +1447,7 @@ final class KeyboardVoiceCoordinator: ObservableObject {
 
   private func resetVoiceState(to nextPhase: VoicePhase) {
     stopTimers()
+    try? mailboxProvider()?.clearRecoverableVoiceIntent()
     pendingFinishAfterPrepare = false
     activeIntent = nil
     activeChannel = .none

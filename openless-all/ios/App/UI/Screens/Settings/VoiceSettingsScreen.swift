@@ -571,6 +571,23 @@ struct VoiceSettingsScreen: View {
         }
         .padding(.horizontal, 16)
         .frame(minHeight: 52)
+        FlatRowDivider()
+        Toggle(
+          "键盘收起时继续录音",
+          isOn: Binding(
+            get: { voice.preferences.continueRecordingWhenKeyboardDismissed },
+            set: { next in voice.updatePreferences { $0.continueRecordingWhenKeyboardDismissed = next } }
+          )
+        )
+        .font(.body)
+        .foregroundStyle(AppDesign.ink)
+        .padding(.horizontal, 16)
+        .frame(minHeight: 52)
+        Text("仅对画中画录音生效；重新打开键盘后，可结束录音并插入结果。")
+          .font(.caption)
+          .foregroundStyle(AppDesign.inkSecondary)
+          .padding(.horizontal, 16)
+          .padding(.bottom, 10)
       }
     }
   }
