@@ -5,10 +5,10 @@
 <h1 align="center">OpenLess</h1>
 <p align="center">
   <strong>iOS 15 兼容分支</strong><br/>
-  本仓库基于 <a href="https://github.com/Open-Less/openless">OpenLess 原项目</a>，提供 iOS 15.0 兼容版本。保留原有语音识别、模型服务与联网能力。风格选择和剪贴板按钮可分别显示或隐藏；拼音可选择显示在输入框中，或保留在键盘候选栏中。语音识别设置中可启用“键盘收起时继续录音”，滚动收起键盘后录音保持，重新打开可结束并插入结果。iOS 安装包见 <a href="https://github.com/lingsh1/openless-ios/releases">Releases</a>。TrollStore 版本已在 iOS 15.4.1 上完成安装验证。
+  本仓库基于 <a href="https://github.com/Open-Less/openless">OpenLess 原项目</a>，提供 iOS 15.0 兼容版本。保留原有语音识别、模型服务与联网能力。风格选择和剪贴板按钮可分别显示或隐藏；拼音可选择显示在输入框中，或保留在键盘候选栏中。语音识别设置中可启用“键盘收起时继续录音”，滚动收起键盘后录音保持，重新打开可结束并插入结果。iOS 安装包见 <a href="https://github.com/lingsh1/openless-ios/releases">Releases</a>。为了使语音输入需要的共享容器可用，TrollStore IPA 对应用进行了本地签名。该版本已在 TrollStore 安装方式上测试成功，其他安装方式不保证。未签名 IPA 语音输入功能会受到影响，具备自行签名条件的用户可以按自己的签名流程处理。
   <br/><br/>
   <strong>iOS 15 Compatibility Fork</strong><br/>
-  This repository is an iOS 15.0-compatible fork of <a href="https://github.com/Open-Less/openless">OpenLess</a>. It retains the original speech recognition, model-provider, and online-service capabilities. The style selector and clipboard button can each be shown or hidden; pinyin can appear in the input field or remain in the keyboard candidate bar. Enable “Continue recording when keyboard is dismissed” in Voice Recognition settings to keep PiP recording while scrolling and finish/insert it after reopening the keyboard. iOS packages are available under <a href="https://github.com/lingsh1/openless-ios/releases">Releases</a>. The TrollStore package has been installed and tested on iOS 15.4.1.
+  This repository is an iOS 15.0-compatible fork of <a href="https://github.com/Open-Less/openless">OpenLess</a>. It retains the original speech recognition, model-provider, and online-service capabilities. The style selector and clipboard button can each be shown or hidden; pinyin can appear in the input field or remain in the keyboard candidate bar. Enable “Continue recording when keyboard is dismissed” in Voice Recognition settings to keep PiP recording while scrolling and finish/insert it after reopening the keyboard. iOS packages are available under <a href="https://github.com/lingsh1/openless-ios/releases">Releases</a>.The TrollStore IPA is locally signed so that the speech function can be used. It has been tested successfully with TrollStore; other installation methods are not guaranteed.The unsigned IPA has problem about speech recognition, users who can sign the app themselves may use their own signing process.
 </p>
 
 <p align="center">
