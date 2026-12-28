@@ -26,6 +26,7 @@ speller:
 translator:
   dictionary: pinyin_simp
   enable_user_dict: true
+  enable_correction: true
   enable_completion: true
   enable_sentence: true
   preedit_format:
