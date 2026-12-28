@@ -1191,6 +1191,54 @@ nonisolated final class EndToEndVoiceAndSenseVoiceTests: XCTestCase {
   }
 
   @MainActor
+  func testOptInColdHostRecordingSurvivesKeyboardDismissalAndReopens() async throws {
+    let tempDir = try Self.makeTempDir("dismiss-cold-host")
+    defer { try? FileManager.default.removeItem(at: tempDir) }
+    let mailbox = try Mailbox(url: tempDir.appendingPathComponent("mailbox.sqlite3"))
+    defer { mailbox.close(checkpoint: false) }
+    try mailbox.writePreferences(KeyboardPreferences(continueRecordingWhenKeyboardDismissed: true))
+    let liveness = ToggleableMockLiveness()
+    liveness.isHot = false
+    let context = RecordingMockKeyboardContext()
+    let opener = RecordingMockURLOpener()
+    let coordinator = KeyboardVoiceCoordinator(
+      mailboxProvider: { mailbox },
+      livenessProvider: { liveness },
+      appGroupIdentifierProvider: { nil },
+      defaults: UserDefaults(suiteName: "openless.dismiss.cold.\(UUID().uuidString)") ?? .standard
+    )
+    coordinator.contextProvider = context
+    coordinator.urlOpener = opener
+    coordinator.preloadSharedStateSynchronously()
+    await coordinator.startVoice()
+    XCTAssertEqual(coordinator.activeChannel, .coldHostLaunch)
+    let intent = try XCTUnwrap(mailbox.recoverableVoiceIntent())
+    XCTAssertEqual(opener.openedURLs.count, 1)
+
+    try mailbox.writeHostStatus(VoiceHostStatus(sessionID: intent.sessionID, phase: .recording, elapsedSeconds: 4))
+    coordinator.deactivate()
+    coordinator.prepareForExtensionSuspension()
+    XCTAssertNil(try mailbox.consumeCommand())
+
+    let recreated = KeyboardVoiceCoordinator(
+      mailboxProvider: { mailbox },
+      livenessProvider: { liveness },
+      appGroupIdentifierProvider: { nil },
+      defaults: UserDefaults(suiteName: "openless.dismiss.cold.resume.\(UUID().uuidString)") ?? .standard
+    )
+    recreated.contextProvider = context
+    recreated.activate()
+    XCTAssertEqual(recreated.phase, .recording)
+    XCTAssertEqual(recreated.activeChannel, .pipHost)
+    XCTAssertEqual(recreated.elapsedSeconds, 4)
+    await recreated.finishVoice()
+    let stop = try XCTUnwrap(mailbox.consumeCommand())
+    XCTAssertEqual(stop.action, .stopPiP)
+    XCTAssertEqual(stop.sessionID, intent.sessionID)
+  }
+
+
+  @MainActor
   func testOptInKeyboardDismissExplicitCancelDoesNotRestoreRecording() async throws {
     let tempDir = try Self.makeTempDir("dismiss-cancel")
     defer { try? FileManager.default.removeItem(at: tempDir) }

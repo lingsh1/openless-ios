@@ -226,12 +226,17 @@ final class KeyboardVoiceCoordinator: ObservableObject {
     isSuspended = true
     stopObservingDarwinNotifications()
     stopTimers()
-    if activeChannel == .pipHost, preferences.continueRecordingWhenKeyboardDismissed, phase == .recording {
-      // PiP host owns the microphone; stopping extension polling must not cancel it.
-    } else if activeChannel == .none && phase == .preparing {
-      resetVoiceState(to: .idle)
-    } else if activeChannel == .webView {
-      abandonWebViewCapture()
+    // Host-owned capture keeps running while the extension is suspended; the session and its
+    // recovery record survive so reopening the keyboard reattaches instead of starting over.
+    let preservesHostSession = preferences.continueRecordingWhenKeyboardDismissed
+      && (activeChannel == .pipHost || activeChannel == .coldHostLaunch)
+      && phase.isBusy
+    if !preservesHostSession {
+      if activeChannel == .none && phase == .preparing {
+        resetVoiceState(to: .idle)
+      } else if activeChannel == .webView {
+        abandonWebViewCapture()
+      }
     }
   }
 
@@ -244,8 +249,7 @@ final class KeyboardVoiceCoordinator: ObservableObject {
       abandonWebViewCapture()
     case .pipHost:
       let preserve = preferences.continueRecordingWhenKeyboardDismissed && phase == .recording
-      // An explicit opt-in keeps host-owned capture alive across keyboard dismissal. Preparation
-      // still cancels because a not-yet-started session has no confirmed microphone ownership.
+      // An explicit opt-in keeps host-owned capture alive across keyboard dismissal.
       if !preserve, phase == .recording || phase == .preparing, let intent = activeIntent {
         if let mailbox = mailboxProvider() {
           let cancelCmd = VoiceIPCCommand(action: .cancel, intent: intent)
@@ -255,9 +259,10 @@ final class KeyboardVoiceCoordinator: ObservableObject {
         resetVoiceState(to: .idle)
       }
     case .coldHostLaunch:
-      // Keep `.preparing` intact while intentionally switching to Host App for cold wake;
-      // if already actively recording and keyboard is dismissed, cancel and release mic.
-      if phase == .recording, let intent = activeIntent {
+      let preserve = preferences.continueRecordingWhenKeyboardDismissed && phase == .recording
+      // A `.preparing` cold launch disappears because the keyboard itself handed off to Host;
+      // that is not a dismissal. Only an already-recording session follows the opt-in policy.
+      if !preserve, phase == .recording, let intent = activeIntent {
         if let mailbox = mailboxProvider() {
           let cancelCmd = VoiceIPCCommand(action: .cancel, intent: intent)
           try? mailbox.writeCommand(cancelCmd)
@@ -306,16 +311,7 @@ final class KeyboardVoiceCoordinator: ObservableObject {
     guard !isSuspended, let mailbox = mailboxProvider() else { return }
     if let loadedPreferences = try? mailbox.preferences() {
       if loadedPreferences != preferences {
-        let cancelDismissedCapture = preferences.continueRecordingWhenKeyboardDismissed
-          && !loadedPreferences.continueRecordingWhenKeyboardDismissed
         preferences = loadedPreferences
-        if cancelDismissedCapture, isSuspended,
-           let intent = activeIntent, activeChannel == .pipHost
-        {
-          try? mailbox.writeCommand(VoiceIPCCommand(action: .cancel, intent: intent))
-          postDarwin(.voiceCommand)
-          resetVoiceState(to: .idle)
-        }
         onPreferencesChanged?(loadedPreferences)
       }
     }
@@ -339,13 +335,14 @@ final class KeyboardVoiceCoordinator: ObservableObject {
   private func restoreHostRecordingIfNeeded() {
     guard let mailbox = mailboxProvider(),
           let intent = try? mailbox.recoverableVoiceIntent(),
-          let status = try? mailbox.hostStatus(),
+          let status = readFastHostStatus(),
           status.sessionID == intent.sessionID,
           status.isFresh(),
-          status.phase == .recording
+          status.phase == .preparing || status.phase == .recording
     else { return }
     activeIntent = intent
     activeChannel = .pipHost
+    phase = .preparing
     activeMode = intent.mode
     if let target = intent.targetLanguage {
       selectedTranslationTarget = target
@@ -468,9 +465,8 @@ final class KeyboardVoiceCoordinator: ObservableObject {
     }
 
     let inputTarget = contextProvider.currentInputTarget(includeHostBundle: true)
-    if !preferences.continueRecordingWhenKeyboardDismissed {
-      try? mailbox.clearRecoverableVoiceIntent()
-    }
+    // A new session supersedes any previous recovery record; routes persist their own intent once selected.
+    try? mailbox.clearRecoverableVoiceIntent()
     let intent = KeyboardVoiceIntent(
       sessionID: UUID(),
       mode: resolvedMode,
@@ -495,7 +491,6 @@ final class KeyboardVoiceCoordinator: ObservableObject {
     guard isPreparing(intent) else { return }
     let hostHot = hostState.isReadyForInstantCapture
     VoiceDiagnostics.record("keyboard_host_probe", fields: ["session": intent.sessionID.uuidString, "hostHot": String(hostHot), "strategy": strategy.rawValue])
-
     // Route 1: Hot Host App (PiP / Foreground active) -> Zero WebKit overhead!
     if hostHot && (strategy == .automatic || strategy == .pipHostOnly) {
       VoiceDiagnostics.record("keyboard_route_hot_host", fields: ["session": intent.sessionID.uuidString])
@@ -1050,6 +1045,7 @@ final class KeyboardVoiceCoordinator: ObservableObject {
             self.isPreparing(intent),
             self.activeChannel == .pipHost
       else { return }
+      guard !self.preferences.continueRecordingWhenKeyboardDismissed, !self.isSuspended else { return }
 
       if let mailbox = self.mailboxProvider() {
         let cancelCommand = VoiceIPCCommand(action: .cancel, intent: intent)
@@ -1155,6 +1151,9 @@ final class KeyboardVoiceCoordinator: ObservableObject {
     VoiceDiagnostics.record("keyboard_cold_launch_prepare", fields: ["session": intent.sessionID.uuidString])
     let command = VoiceIPCCommand(action: .startPiP, intent: intent)
     do {
+      if preferences.continueRecordingWhenKeyboardDismissed {
+        try mailbox.writeRecoverableVoiceIntent(intent)
+      }
       try mailbox.reserveColdLaunchCommand(command)
     } catch {
       VoiceDiagnostics.record("keyboard_cold_launch_reserve_failed", fields: ["session": intent.sessionID.uuidString, "error": error.localizedDescription])
